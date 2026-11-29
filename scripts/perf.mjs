@@ -127,7 +127,8 @@ await checkCrisp("vue normale");
   for (let k = 0; k < 8; k++) {
     await page.mouse.move(206, 400);
     await page.mouse.wheel(0, 120);
-    await page.waitForTimeout(40);
+    // Un geste continu : les crans se suivent vite (une pause de plus de 180 ms terminerait le geste).
+    await page.waitForTimeout(20);
   }
   const during = (await page.evaluate(() => window.leutenheim.renderer().displayInfo())).resizes;
   if (during !== before) crisp.push(`dézoom : le canevas a été recréé ${during - before} fois PENDANT le geste`);

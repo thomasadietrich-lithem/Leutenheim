@@ -1,0 +1,61 @@
+{
+ "date": "2026-11-29T19:01:29.246Z",
+ "commit": "dce4e0f",
+ "note": "salles de la nuit v2 (mausolée, lanternes, Anubis, braseros, organiste, candélabres…), clefs plus fréquentes, dégagement = tour gagné",
+ "logic": {
+  "tickMs": 3.33,
+  "lightMs": 2.02,
+  "visionMs": 0.42
+ },
+ "scenes": {
+  "immobile": {
+   "n": 58,
+   "avg": 42,
+   "p95": 66.6,
+   "max": 66.7,
+   "fps": 24,
+   "js": 16
+  },
+  "marche": {
+   "n": 128,
+   "avg": 38.9,
+   "p95": 66.6,
+   "max": 133.4,
+   "fps": 26,
+   "js": 13
+  },
+  "retour": {
+   "n": 121,
+   "avg": 41,
+   "p95": 66.7,
+   "max": 66.8,
+   "fps": 24,
+   "js": 10
+  },
+  "zoom": {
+   "n": 78,
+   "avg": 44,
+   "p95": 100,
+   "max": 150,
+   "fps": 23,
+   "js": 48
+  },
+  "combat": {
+   "n": 199,
+   "avg": 21.2,
+   "p95": 33.4,
+   "max": 250.1,
+   "fps": 47,
+   "js": 32
+  },
+  "donjon": {
+   "n": 184,
+   "avg": 26.9,
+   "p95": 50,
+   "max": 100,
+   "fps": 37,
+   "js": 26
+  }
+ },
+ "errors": []
+}

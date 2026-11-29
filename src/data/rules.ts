@@ -437,7 +437,9 @@ export const RULES = {
   /** Nombre d'étages d'une section (région à thème). */
   floorsPerSection: 5,
   /** Chance qu'une clef traîne quelque part sur l'étage. Elle ouvre une porte verrouillée, sans jet ni bruit. */
-  keyChance: 0.35,
+  keyChance: 0.5,
+  /** Quand l'étage a une porte verrouillée : chance qu'une clef traîne quelque part (Thomas, 2026-11-29). */
+  keyChanceLocked: 0.9,
   /**
    * Expérience à réunir pour passer au niveau suivant (Thomas, 2026-11-11 : « à peu près un niveau par étage »).
    * XP des monstres divisée par deux (Thomas, 2026-11-12) : Kobold 1 à 3, frondeur 2 à 3, araignée 2 à 4, Tisseuse 15.

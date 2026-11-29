@@ -685,9 +685,18 @@ export function placeGuaranteed(state: FloorState, items: { item: ItemId; count:
 
 /** Avec un peu de chance, une clef traîne dans une salle de l'étage (jamais sous les pieds du héros). */
 export function placeKey(state: FloorState, rng: Rng, hero: Point): void {
-  if (!rng.chance(RULES.keyChance)) return;
+  // Plus souvent quand une porte verrouillée attend sur l'étage (Thomas, 2026-11-29 : « les clefs doivent tomber plus
+  // régulièrement ») ; jamais dans une salle fermée à clef elle-même.
+  const locked = state.map.tiles.includes(Tile.DoorLocked);
+  if (!rng.chance(locked ? RULES.keyChanceLocked : RULES.keyChance)) return;
+  const behindLock = (r: { x: number; y: number; w: number; h: number }) => {
+    for (let x = r.x - 1; x <= r.x + r.w; x++) for (const y of [r.y - 1, r.y + r.h]) if (state.map.get(x, y) === Tile.DoorLocked) return true;
+    for (let y = r.y; y < r.y + r.h; y++) for (const x of [r.x - 1, r.x + r.w]) if (state.map.get(x, y) === Tile.DoorLocked) return true;
+    return false;
+  };
   for (let attempt = 0; attempt < 30; attempt++) {
     const room = state.rooms[rng.int(0, state.rooms.length - 1)];
+    if (behindLock(room)) continue;
     const x = rng.int(room.x, room.x + room.w - 1);
     const y = rng.int(room.y, room.y + room.h - 1);
     if (state.map.get(x, y) !== Tile.Floor || (x === hero.x && y === hero.y)) continue;

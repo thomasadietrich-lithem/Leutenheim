@@ -293,7 +293,174 @@ def vespere(frame=0):
     return s.done()
 
 
+# ---------------- v2 (Thomas, 2026-11-29 : « un peu léger ; ajoute de la consistance aux salles et aux personnages ») ----------------
+
+def mausoleum():
+    s = Sprite(32, 34)
+    s.r(2, 31, 28, 2, "shadow")
+    s.r(3, 12, 26, 19, "st").r(3, 12, 26, 1, "st_l").r(28, 12, 1, 19, "st_d")
+    s.r(1, 8, 30, 4, "st_d").r(5, 4, 22, 4, "st").r(9, 1, 14, 3, "st_l").r(15, 0, 2, 1, "st_l")
+    s.r(12, 17, 8, 14, "st_k").r(13, 18, 6, 13, "eye").r(15, 22, 2, 1, "iron_d").r(12, 17, 8, 1, "iron_d")
+    s.r(15, 5, 2, 6, "gold_d").r(13, 7, 6, 2, "gold_d")
+    for x in (5, 24):
+        s.r(x, 14, 3, 17, "st_l").r(x, 14, 1, 17, "bone")
+    return s.done()
+
+
+def lantern_post(lit=True):
+    s = Sprite(16, 26)
+    s.r(5, 24, 6, 2, "shadow")
+    s.r(7, 6, 2, 19, "iron_d").r(5, 23, 6, 2, "iron_d").r(5, 2, 6, 6, "iron_d").r(6, 3, 4, 4, "flame" if lit else "st_k").r(7, 4, 2, 2, "gold_l" if lit else "st_d").r(6, 1, 4, 1, "iron_d")
+    return s.done()
+
+
+def tomb_crow():
+    s = Sprite(16, 22)
+    s.r(2, 19, 12, 2, "shadow")
+    s.r(3, 8, 10, 12, "st").r(4, 7, 8, 1, "st").r(3, 8, 1, 12, "st_l").r(12, 8, 1, 12, "st_d").r(5, 11, 6, 1, "st_k").r(5, 13, 5, 1, "st_k")
+    # Le corbeau perché.
+    s.r(6, 3, 5, 4, "eye").r(10, 2, 2, 2, "eye").p(12, 3, "gold").p(10, 2, "red").r(5, 5, 2, 2, "coat")
+    s.p(7, 7, "gold_d").p(9, 7, "gold_d")
+    return s.done()
+
+
+def iron_fence():
+    s = Sprite(16, 18)
+    s.r(0, 15, 16, 2, "shadow")
+    s.r(0, 6, 16, 1, "iron_d").r(0, 13, 16, 1, "iron_d")
+    for x in (1, 5, 9, 13):
+        s.r(x, 3, 1, 12, "iron_d").p(x, 2, "iron").p(x - 1 if x > 0 else 0, 3, "iron")
+    return s.done()
+
+
+def dirt_pile():
+    s = Sprite(16, 12)
+    s.r(2, 9, 12, 2, "shadow")
+    s.r(3, 5, 10, 5, "earth").r(5, 3, 6, 3, "earth_l").r(3, 9, 10, 1, "earth_d").p(6, 6, "earth_d").p(10, 7, "earth_d").p(8, 4, "bone")
+    return s.done()
+
+
+def canopic_table():
+    s = Sprite(32, 22)
+    s.r(2, 19, 28, 2, "shadow")
+    s.r(2, 11, 28, 5, "wood").r(2, 11, 28, 1, "wood_l").r(2, 15, 28, 1, "wood_d").r(3, 16, 2, 4, "wood_d").r(27, 16, 2, 4, "wood_d")
+    for x, lid in ((4, "eye"), (10, "wood"), (16, "st_l"), (22, "slime")):
+        s.r(x, 5, 5, 6, "bone").r(x, 5, 1, 6, "bone_d").r(x + 1, 2, 3, 3, lid).r(x + 4, 5, 1, 6, "bone_k").p(x + 2, 8, "gold")
+    s.r(28, 8, 3, 3, "cloth").r(28, 8, 3, 1, "cloth_d")
+    return s.done()
+
+
+def natron_basin():
+    s = Sprite(16, 18)
+    s.r(1, 15, 14, 2, "shadow")
+    s.r(1, 7, 14, 9, "st").r(1, 7, 14, 1, "st_l").r(14, 7, 1, 9, "st_d").r(2, 8, 12, 4, "toque").r(3, 8, 5, 1, "glass_l").p(9, 10, "toque_d").p(5, 11, "toque_d")
+    return s.done()
+
+
+def brazier(frame=0):
+    s = Sprite(16, 22)
+    s.r(4, 20, 8, 2, "shadow")
+    s.r(7, 12, 2, 8, "iron_d").r(4, 19, 8, 1, "iron_d").r(3, 9, 10, 4, "iron_d").r(4, 9, 8, 1, "iron")
+    s.r(5, 7, 6, 2, "flame_o").r(6, 6 - frame, 4, 2, "flame")
+    # La fumée d'encens qui monte en volutes.
+    for i, (x, y) in enumerate(((7, 4), (8, 2), (7, 0))):
+        s.p(x + (frame if i % 2 else -frame), y, "spore" if i == 0 else "st_l")
+    return s.done()
+
+
+def anubis():
+    s = Sprite(16, 32)
+    s.r(2, 29, 12, 2, "shadow")
+    s.r(3, 24, 10, 6, "st_d").r(3, 24, 10, 1, "st")
+    s.r(5, 12, 6, 12, "eye").r(5, 12, 1, 12, "coat").r(4, 14, 1, 7, "eye").r(11, 14, 1, 7, "eye").r(5, 16, 6, 1, "gold").r(5, 13, 6, 1, "gold")
+    s.r(6, 5, 4, 7, "eye").r(6, 1, 1, 5, "eye").r(9, 1, 1, 5, "eye").r(9, 7, 4, 2, "eye").p(8, 7, "gold_l").p(7, 6, "coat")
+    return s.done()
+
+
+def organist():
+    """Le squelette organiste, assis sur son tabouret, de dos (il joue)."""
+    s = Sprite(16, 20)
+    s.r(4, 18, 8, 2, "shadow")
+    s.r(4, 14, 8, 2, "wood").r(5, 16, 1, 3, "wood_d").r(10, 16, 1, 3, "wood_d")
+    s.r(6, 2, 5, 5, "bone").r(6, 2, 5, 1, "bone_d").r(7, 7, 3, 1, "bone_k")
+    s.r(7, 8, 2, 6, "bone").r(5, 9, 6, 1, "bone_d").r(5, 11, 6, 1, "bone_d").r(3, 8, 2, 4, "bone").r(11, 8, 2, 4, "bone")
+    s.r(5, 0, 7, 2, "red_d")
+    return s.done()
+
+
+def candelabra(frame=0):
+    s = Sprite(16, 28)
+    s.r(4, 26, 8, 2, "shadow")
+    s.r(7, 8, 2, 18, "gold_d").r(4, 24, 8, 2, "gold_d").r(2, 8, 12, 1, "gold_d").r(2, 5, 2, 3, "wax").r(7, 4, 2, 4, "wax").r(12, 5, 2, 3, "wax")
+    for x, y in ((2, 3), (7, 2), (12, 3)):
+        s.r(x, y - frame, 2, 2, "flame").p(x, y - 1, "flame_o")
+    return s.done()
+
+
+def banquet():
+    s = Sprite(32, 20)
+    s.r(2, 17, 28, 2, "shadow")
+    s.r(2, 9, 28, 5, "red_d").r(2, 9, 28, 1, "red").r(2, 13, 28, 1, "eye").r(3, 14, 2, 4, "wood_d").r(27, 14, 2, 4, "wood_d")
+    for x in (5, 13, 21):
+        s.r(x, 5, 2, 4, "gold").r(x - 1, 8, 4, 1, "gold_d")
+    s.r(16, 4, 4, 4, "bone").p(17, 5, "eye").p(18, 5, "eye").r(25, 6, 4, 3, "iron").p(26, 6, "slime_l")
+    return s.done()
+
+
+def drying_rack():
+    s = Sprite(16, 26)
+    s.r(2, 24, 12, 2, "shadow")
+    s.r(2, 2, 1, 23, "wood").r(13, 2, 1, 23, "wood").r(1, 2, 14, 2, "wood_l")
+    for row, y in enumerate((5, 12, 19)):
+        s.r(2, y, 12, 1, "wood_d")
+        for x in range(3 + row % 2, 13, 3):
+            s.r(x, y + 1, 2, 2, "cap" if (x + row) % 2 else "hat_l").p(x, y + 3, "stem_d")
+    return s.done()
+
+
+def spore_barrel():
+    s = Sprite(16, 20)
+    s.r(2, 17, 12, 2, "shadow")
+    s.r(3, 7, 10, 11, "wood").r(3, 9, 10, 1, "wood_d").r(3, 15, 10, 1, "wood_d").r(3, 7, 1, 11, "wood_l").r(12, 7, 1, 11, "wood_d")
+    s.r(4, 3, 3, 4, "cap").r(8, 2, 4, 5, "blue_l").r(6, 4, 2, 3, "gold").p(9, 2, "cap_s").p(5, 3, "cap_s")
+    return s.done()
+
+
+def gravedigger_dig(frame=0):
+    """Pelle-Creuse qui creuse, chez lui : la pelle levée (0), plantée (1)."""
+    s = Sprite(16, 18)
+    s.r(4, 16, 9, 2, "shadow")
+    s.r(3, 2, 10, 1, "hat").r(5, 0, 6, 2, "hat_l")
+    s.r(5, 3, 6, 4, "skin").r(5, 3, 6, 1, "skin_d").p(6, 4, "eye").p(9, 4, "eye").r(5, 6, 6, 3, "beard")
+    s.r(4, 9, 8, 6, "coat").r(4, 9, 1, 6, "coat_l").r(5, 15, 2, 2, "hat").r(9, 15, 2, 2, "hat")
+    if frame == 0:
+        s.r(12, 1, 1, 10, "wood").r(11, 0, 3, 3, "iron").r(11, 0, 3, 1, "iron_l").r(11, 10, 2, 1, "skin")
+    else:
+        s.r(12, 7, 1, 8, "wood").r(11, 14, 3, 3, "iron").r(11, 10, 2, 1, "skin").r(13, 15, 3, 2, "earth")
+    return s.done()
+
+
+def chef_stir(frame=0):
+    """Boletus qui touille, chez lui : la louche à gauche (0), à droite (1)."""
+    s = Sprite(16, 20)
+    s.r(4, 18, 9, 2, "shadow")
+    s.r(5, 0, 6, 3, "toque").r(4, 2, 8, 1, "toque").r(5, 0, 6, 1, "toque_d").r(5, 3, 6, 1, "toque_d")
+    s.r(2, 4, 12, 4, "hat_l").r(3, 4, 10, 1, "wood_l").p(4, 5, "cap_s").p(11, 6, "cap_s")
+    s.r(5, 8, 6, 8, "stem").r(5, 8, 6, 1, "stem_d").p(6, 10, "eye").p(9, 10, "eye").r(7, 12, 2, 1, "stem_d")
+    s.r(4, 13, 8, 3, "toque").r(4, 13, 8, 1, "toque_d")
+    lx = 2 if frame == 0 else 12
+    s.r(lx, 9, 1, 7, "wood_l").r(lx - 1, 15, 3, 2, "iron")
+    s.r(5, 16, 2, 2, "stem_d").r(9, 16, 2, 2, "stem_d")
+    return s.done()
+
+
 SPRITES = {
+    "mausolee": mausoleum, "lanterneCim": lantern_post, "tombeCorbeau": tomb_crow, "grilleFer": iron_fence, "tasTerre": dirt_pile,
+    "tableCanopes": canopic_table, "cuveNatron": natron_basin, "brasero0": brazier, "brasero1": lambda: brazier(1), "statueAnubis": anubis,
+    "organiste": organist, "candelabreBal0": candelabra, "candelabreBal1": lambda: candelabra(1), "tableBanquet": banquet,
+    "sechoirChampi": drying_rack, "tonneauSpores": spore_barrel,
+    "pelleCreuseCreuse0": gravedigger_dig, "pelleCreuseCreuse1": lambda: gravedigger_dig(1),
+    "boletusTouille0": chef_stir, "boletusTouille1": lambda: chef_stir(1),
     "vespere0": vespere, "vespere1": lambda: vespere(1),
     "tombeCroix": tomb_cross, "tombeDalle": tomb_slab, "tombeFraiche": tomb_fresh, "tombeCreusee": lambda: tomb_fresh(True),
     "pelleFichee": shovel_planted, "brouetteOs": barrow,

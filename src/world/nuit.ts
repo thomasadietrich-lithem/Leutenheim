@@ -13,12 +13,15 @@ import { Point, Tile } from "./map";
 /** Le cimetière : 4 à 7 tombes en rangées (croix, dalles), 1 à 2 tombes fraîches qu'on peut creuser, la pelle, la brouette. */
 export function furnishCemetery(floor: Floor, room: Room, rng: Rng, out: Furniture[]): boolean {
   const P = roomPlacer(floor, room);
+  // v2 (Thomas, 2026-11-29) : un mausolée au fond, des lanternes, une grille de fer, des corbeaux, de la terre fraîche.
+  const mx = room.x + Math.floor((room.w - 2) / 2);
+  [0, -2, 2, -3, 3].some((d) => P.tryPlace({ x: mx + d, y: room.y, kind: "mausolee" }));
   let tombs = 0;
   const want = rng.int(4, 7);
   for (let y = room.y + 1; y < room.y + room.h - 1 && tombs < want; y += 2) {
     for (let x = room.x + 1; x < room.x + room.w - 1 && tombs < want; x += 2) {
       if (rng.chance(0.25)) continue;
-      if (P.tryPlace({ x, y, kind: rng.chance(0.5) ? "tombeCroix" : "tombeDalle" })) tombs++;
+      if (P.tryPlace({ x, y, kind: rng.chance(0.15) ? "tombeCorbeau" : rng.chance(0.5) ? "tombeCroix" : "tombeDalle" })) tombs++;
     }
   }
   if (tombs < 3) {
@@ -29,7 +32,11 @@ export function furnishCemetery(floor: Floor, room: Room, rng: Rng, out: Furnitu
   for (let k = 0; k < 30 && fresh < rng.int(1, 2); k++) {
     const x = rng.int(room.x + 1, room.x + room.w - 2);
     const y = rng.int(room.y + 1, room.y + room.h - 2);
-    if (P.tryPlace({ x, y, kind: "tombeFraiche" })) fresh++;
+    if (P.tryPlace({ x, y, kind: "tombeFraiche" })) {
+      fresh++;
+      // La terre rejetée à côté de la fosse.
+      [[1, 0], [-1, 0], [0, 1]].some(([dx, dy]) => P.tryPlace({ x: x + dx, y: y + dy, kind: "tasTerre" }));
+    }
   }
   if (fresh === 0) {
     P.undo();
@@ -37,6 +44,10 @@ export function furnishCemetery(floor: Floor, room: Room, rng: Rng, out: Furnitu
   }
   for (let k = 0; k < 30; k++) if (P.tryPlace({ x: rng.int(room.x, room.x + room.w - 1), y: room.y, kind: "pelleFichee" })) break;
   for (let k = 0; k < 30; k++) if (P.tryPlace({ x: rng.int(room.x, room.x + room.w - 2), y: rng.int(room.y, room.y + room.h - 1), kind: "brouetteOs" })) break;
+  // Lanternes aux coins, une grille de fer le long d'un mur de côté.
+  for (const [x, y] of [[room.x, room.y], [room.x + room.w - 1, room.y], [room.x, room.y + room.h - 1], [room.x + room.w - 1, room.y + room.h - 1]].sort(() => rng.next() - 0.5).slice(0, 2)) P.tryPlace({ x, y, kind: "lanterneCim" });
+  const side = rng.chance(0.5) ? room.x : room.x + room.w - 1;
+  for (let y = room.y + 1; y < room.y + room.h - 1; y++) if (rng.chance(0.6)) P.tryPlace({ x: side, y, kind: "grilleFer" });
   out.push(...P.placed);
   return true;
 }
@@ -59,6 +70,12 @@ export function furnishEmbalming(floor: Floor, room: Room, rng: Rng, out: Furnit
     if (P.tryPlace({ x, y: room.y, kind: "sarcoDebout" })) sarcos++;
   }
   for (let k = 0; k < 20; k++) if (P.tryPlace({ x: rng.int(room.x, room.x + room.w - 1), y: rng.int(room.y + 1, room.y + room.h - 1), kind: "sechoirBandelettes" })) break;
+  // v2 : la table aux vases canopes, la cuve de natron, Anubis qui veille, les braseros d'encens.
+  for (let k = 0; k < 20; k++) if (P.tryPlace({ x: rng.int(room.x, room.x + room.w - 2), y: rng.int(room.y + 1, room.y + room.h - 1), kind: "tableCanopes" })) break;
+  for (let k = 0; k < 20; k++) if (P.tryPlace({ x: rng.int(room.x, room.x + room.w - 1), y: rng.int(room.y + 1, room.y + room.h - 1), kind: "cuveNatron" })) break;
+  for (const x of [room.x, room.x + room.w - 1]) P.tryPlace({ x, y: room.y + 1, kind: "statueAnubis" });
+  let braziers = 0;
+  for (let k = 0; k < 30 && braziers < 2; k++) if (P.tryPlace({ x: rng.int(room.x, room.x + room.w - 1), y: rng.int(room.y, room.y + room.h - 1), kind: "brasero" })) braziers++;
   out.push(...P.placed);
   return true;
 }
@@ -83,7 +100,11 @@ export function furnishBall(floor: Floor, room: Room, rng: Rng, out: Furniture[]
   }
   for (const c of ring) P.reserve(c.x, c.y);
   P.reserve(center.x, center.y);
-  void rng;
+  // v2 : l'organiste squelette devant son orgue, des candélabres, la table du banquet.
+  const org = P.placed.find((f) => f.kind === "orgueBal")!;
+  P.tryPlace({ x: org.x, y: org.y + 1, kind: "organiste" }) || P.tryPlace({ x: org.x + 1, y: org.y + 1, kind: "organiste" });
+  for (const [x, y] of [[room.x, room.y + 1], [room.x + room.w - 1, room.y + 1], [room.x, room.y + room.h - 1], [room.x + room.w - 1, room.y + room.h - 1]]) P.tryPlace({ x, y, kind: "candelabreBal" });
+  for (let k = 0; k < 20; k++) if (P.tryPlace({ x: rng.int(room.x, room.x + room.w - 2), y: room.y + room.h - 1, kind: "tableBanquet" })) break;
   out.push(...P.placed);
   return { center, ring };
 }
@@ -101,6 +122,11 @@ export function furnishSporeKitchen(floor: Floor, room: Room, rng: Rng, out: Fur
     return false;
   }
   for (let k = 0; k < 30; k++) if (P.tryPlace({ x: rng.int(room.x, room.x + room.w - 2), y: rng.int(room.y + 1, room.y + room.h - 1), kind: "tableChampi" })) break;
+  // v2 : des champignons qui sèchent, des tonneaux pleins, une seconde étagère.
+  let racks = 0;
+  for (let k = 0; k < 30 && racks < 2; k++) if (P.tryPlace({ x: rng.int(room.x, room.x + room.w - 1), y: room.y, kind: "sechoirChampi" })) racks++;
+  let barrels = 0;
+  for (let k = 0; k < 30 && barrels < 2; k++) if (P.tryPlace({ x: rng.chance(0.5) ? room.x : room.x + room.w - 1, y: rng.int(room.y + 1, room.y + room.h - 1), kind: "tonneauSpores" })) barrels++;
   out.push(...P.placed);
   return true;
 }

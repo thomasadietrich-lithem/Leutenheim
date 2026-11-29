@@ -208,6 +208,8 @@ export class Game {
    */
   clock = 0;
   private actionCost = 1;
+  /** Un dégagement réussi : les monstres passent ce tour (le héros gagne un tour). */
+  private freeTurn = false;
   // ---- Points, voie et compétences (2026-11-11) ----
   /** Points gagnés aux niveaux, pas encore placés. */
   points = 0;
@@ -3850,6 +3852,11 @@ export class Game {
     const id = this.themeAt(x, y);
     // Le musée de l'ossuaire : des dalles claires.
     if (id === "musee") return "kitchen";
+    // Nuit du 27-28/11 (Thomas, 2026-11-29 : « les tombes devraient être sur de la terre battue ») : le cimetière en
+    // terre battue, l'embaumement en dalles claires, le bal sur de grandes dalles sombres, la cuisine carrelée.
+    if (id === "cimetiere") return "morilles";
+    if (id === "embaumement" || id === "cuisineSpores") return "kitchen";
+    if (id === "bal") return "sculpture";
     if (this.look() === "ossuaire") return "ossuaire";
     return id === "cuisine" ? "kitchen" : id === "torture" ? "torture" : id === "forge" ? "forge" : id === "bain" ? "bath" : id === "prison" ? "prison" : id === "feutre" ? "champiFelt" : id === "morilles" ? "morilles" : id === "sculpture" || id === "concert" ? "sculpture" : id === "expo" ? "kitchen" : id === "chaud" ? "champiWarm" : this.look() === "champi" ? "champi" : undefined;
   }
@@ -7024,6 +7031,10 @@ export class Game {
       rounds = 0;
       this.clock += 1;
     }
+    if (this.freeTurn) {
+      this.freeTurn = false;
+      rounds = 0;
+    }
     this.heroPoisonTick();
     for (let r = 0; r < rounds && !this.over; r++) {
       this.poisonTick();
@@ -7337,6 +7348,8 @@ export class Game {
     this.collectGold();
     // Un avantage à la fois : après s'être dégagé, pas d'embuscade contre ceux qu'on vient de fuir.
     for (const m of threats) m.wary = true;
+    // SE DÉGAGER FAIT GAGNER UN TOUR (Thomas, 2026-11-29) : réussi, les monstres ne jouent pas ce tour-ci.
+    this.freeTurn = true;
     this.events.push({ type: "jump", fromX: from.x, fromY: from.y, x: to.x, y: to.y, d20, bonus, total, success });
   }
 
@@ -7683,7 +7696,9 @@ export class Game {
     const r = m.home;
     const inHome = (x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
     const free = (x: number, y: number) =>
-      inHome(x, y) && this.map.isWalkable(x, y) && !this.monsterAt(x, y) && !(x === this.hero.x && y === this.hero.y) && !this.isTrap(x, y) && !this.furnitureAt(x, y);
+      inHome(x, y) && this.map.isWalkable(x, y) && !this.monsterAt(x, y) && !(x === this.hero.x && y === this.hero.y) && !this.isTrap(x, y) && !this.furnitureAt(x, y) &&
+      // Jamais sur un objet posé au sol (Thomas, 2026-11-29 : « le colporteur ne doit pas pouvoir tomber sur des objets »).
+      !this.ground.some((g) => g.x === x && g.y === y);
     if (!m.target || (m.target.x === m.x && m.target.y === m.y) || !free(m.target.x, m.target.y)) {
       m.target = null;
       for (let k = 0; k < 12 && !m.target; k++) {
@@ -10552,7 +10567,9 @@ export class Game {
         lines: home ? FOSSOYEUR.opening : FOSSOYEUR.away,
         choices: [
           { id: "ossements", label: "« Je vous rapporte vos os »", off: busy },
-          { id: "conseil", label: "« Comment creuser une tombe ? »", off: g.drumDone ? "Déjà demandé" : undefined },
+          // Des jets variés (Thomas, 2026-11-29 : « vérifie que les tests de compétences et les quêtes soient intéressants, variés »).
+          { id: "creuser", label: "L'aider à creuser la fosse du jour", stat: "force", dc: "hard", off: g.drumDone ? "Déjà fait" : undefined },
+          { id: "epitaphes", label: "Lire les épitaphes effacées", stat: "intelligence", dc: "medium", off: !home ? "Les tombes sont au cimetière" : g.haggled ? "Déjà lues" : undefined },
           { id: "leave", label: "Le laisser à ses tombes" },
         ],
       };
@@ -10563,6 +10580,7 @@ export class Game {
         choices: [
           { id: "vases", label: "« Je retrouve vos vases »", off: busy },
           { id: "remede", label: "Lui demander un remède", stat: "charisme", dc: BANDELETTE.remedyDc, off: g.haggled ? "Déjà demandé" : undefined },
+          { id: "hieroglyphes", label: "Déchiffrer les hiéroglyphes du sarcophage", stat: "intelligence", dc: "hard", off: !home ? "Les sarcophages sont à l'embaumement" : g.drumDone ? "Déjà tenté" : undefined },
           { id: "leave", label: "Prendre congé (lentement)" },
         ],
       };
@@ -10571,7 +10589,8 @@ export class Game {
       lines: home ? BOLETUS.opening : BOLETUS.away,
       choices: [
         { id: "champis", label: "« Je vous cueille vos lueurs »", off: busy },
-        { id: "gouter", label: "Goûter la soupe", off: !home ? "La marmite est à la cuisine" : g.drumDone ? "Déjà goûtée" : undefined },
+        { id: "gouter", label: "Goûter la soupe (tenir le coup)", stat: "force", dc: "easy", off: !home ? "La marmite est à la cuisine" : g.drumDone ? "Déjà goûtée" : undefined },
+        { id: "recette", label: "Lui chiper sa recette pendant qu'il touille", stat: "agilite", dc: "hard", off: !home ? "Sa recette est à la cuisine" : g.haggled ? "Déjà tenté" : undefined },
         { id: "leave", label: "« Bon appétit »" },
       ],
     };
@@ -10596,10 +10615,27 @@ export class Game {
         return task("bandelette_canopes", "« Merci… Prenez… votre temps. Moi… j'ai… tout le mien. »");
       case "champis":
         return task("boletus_lueurs", "« Elles brillent, vous les verrez de loin. Pas trop de lumière dessus, elles sont timides. »");
-      case "conseil":
+      case "creuser": {
+        const roll = this.dialogueRoll(choice.stat!, GLUCK.dc[choice.dc!]);
         g.drumDone = true;
-        this.events.push({ type: "feat", npc: "fossoyeur", id: "fossoyeur_conseil" });
-        return { lines: ["« Une tombe fraîche, la terre est meuble : on la touche, on creuse. »", "« Parfois on trouve un trésor. Parfois le client n'est pas d'accord. »"], done: false };
+        if (!roll.success) {
+          this.hurtHero(2, "une pelle mal tenue");
+          return { lines: ["(La pelle ripe sur une pierre et vous revient dans le tibia.)", "« Ha ! Les vivants creusent comme des taupes myopes. Tenez, je finis. » (-2 PV)"], roll, done: false };
+        }
+        const l = this.floorLoot();
+        (g.items ??= []).push({ item: l.item, count: l.count });
+        g.gold = (g.gold ?? 0) + 12;
+        this.events.push({ type: "feat", npc: "fossoyeur", id: "fossoyeur_creuser" });
+        return { lines: ["(Vous creusez à deux, en rythme. La terre est lourde, froide.)", "« Joli coup de pelle ! Tenez : ce qu'on a trouvé au fond. Le client n'en a plus besoin. »", "« Une tombe fraîche, la terre est meuble : touchez-la, et creusez. Parfois le client n'est pas d'accord. »"], roll, done: false };
+      }
+      case "epitaphes": {
+        const roll = this.dialogueRoll(choice.stat!, GLUCK.dc[choice.dc!]);
+        g.haggled = true;
+        if (!roll.success) return { lines: ["(« Ci-gît… quelque chose… mort de… quelque chose. » Le temps a tout mangé.)"], roll, done: false };
+        const shown = this.revealChestRoom();
+        this.events.push({ type: "feat", npc: "fossoyeur", id: "fossoyeur_epitaphes" });
+        return { lines: ["(« Ci-gît Ernold, qui cacha son or près de lui, et le regrette. » Les dates, les noms… un plan se dessine.)", shown ? "« Bien lu ! Ernold, c'était un avare. Son coffre est là, sur votre carte. »" : "« Bien lu. Mais Ernold, quelqu'un l'a déjà pillé. »"], roll, done: false };
+      }
       case "remede": {
         const roll = this.dialogueRoll(choice.stat!, GLUCK.dc[choice.dc!]);
         g.haggled = true;
@@ -10608,15 +10644,47 @@ export class Game {
         this.events.push({ type: "feat", npc: "bandelette", id: "bandelette_remede" });
         return { lines: ["(Elle vous enduit d'un baume qui sent la myrrhe et la poussière.)", "« Voilà… Comme neuf… Enfin… comme vivant. » (Tous vos PV.)"], roll, done: false };
       }
+      case "hieroglyphes": {
+        const roll = this.dialogueRoll(choice.stat!, GLUCK.dc[choice.dc!]);
+        g.drumDone = true;
+        if (!roll.success) {
+          // Mal lu : on a prononcé le mauvais mot… le sarcophage s'ouvre.
+          const spot = this.nearFree(this.hero);
+          if (spot) {
+            const m = this.newMonster(MONSTERS.squelette, spot.x, spot.y, false);
+            m.alerted = true;
+            m.fromX = m.x;
+            m.fromY = m.y;
+            this.monsters.push(m);
+          }
+          return { lines: ["(Vous lisez à voix haute… le mauvais mot. Le couvercle du sarcophage glisse.)", "« Oh… non… Pas… celui-là… Il… mord. »"], roll, done: true };
+        }
+        const pool = lootPool(this.depth, (k) => k === "use", "rare");
+        if (pool.length > 0) (g.items ??= []).push({ item: pool[this.rng.int(0, pool.length - 1)], count: 1 });
+        this.events.push({ type: "feat", npc: "bandelette", id: "bandelette_hieroglyphes" });
+        return { lines: ["(« Ici repose le grand-prêtre, avec sa fiole de voyage. » Une cache s'ouvre dans le flanc du sarcophage.)", "« Vous lisez… le vieux parler… Gardez… la fiole. Il n'en aura… plus besoin. »"], roll, done: false };
+      }
+      case "recette": {
+        const roll = this.dialogueRoll(choice.stat!, GLUCK.dc[choice.dc!]);
+        g.haggled = true;
+        if (!roll.success) {
+          this.raiseAlarm(8, g);
+          return { lines: ["(Votre main frôle le carnet… la louche s'abat dessus. CLONG.)", "« VOLEUR ! Hors de ma cuisine ! » (Il hurle si fort que tout l'étage l'entend.)"], roll, done: true };
+        }
+        (g.items ??= []).push({ item: "potion_vitesse", count: 1 });
+        this.events.push({ type: "feat", npc: "boletus", id: "boletus_recette" });
+        return { lines: ["(Vous lisez la recette par-dessus son épaule : « Bouillon de la lune. Ne JAMAIS ajouter de vesse-de-loup. »)", "(Dans le carnet, une fiole de bouillon rapide. Vous la prenez. Il n'a rien vu.)"], roll, done: false };
+      }
       case "gouter": {
         g.drumDone = true;
-        if (this.rng.chance(0.5)) {
+        const roll = this.dialogueRoll(choice.stat!, GLUCK.dc[choice.dc!]);
+        if (roll.success) {
           this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + BOLETUS.tasteHeal);
           this.events.push({ type: "feat", npc: "boletus", id: "boletus_gouter" });
-          return { lines: ["(Épais, chaud, ça pique un peu. Vous vous sentez mieux.)", `« Alors ? ALORS ? » (+${BOLETUS.tasteHeal} PV)`], done: false };
+          return { lines: ["(Épais, chaud, ça pique un peu. Vous vous sentez mieux.)", `« Alors ? ALORS ? » (+${BOLETUS.tasteHeal} PV)`], roll, done: false };
         }
         this.hero.stuck = Math.max(this.hero.stuck ?? 0, 1);
-        return { lines: ["(Une bouffée de spores vous monte au nez. Vous bâillez… et vous vous endormez debout, un instant.)", "« Ah. Trop de vesse-de-loup. Je note. »"], done: false };
+        return { lines: ["(Une bouffée de spores vous monte au nez. Vous bâillez… et vous vous endormez debout, un instant.)", "« Ah. Trop de vesse-de-loup. Je note. »"], roll, done: false };
       }
       default:
         return { lines: [], done: false };

@@ -1482,8 +1482,12 @@ export class Renderer {
     const flip = hero.x < g.x;
     // Nuit du 27-28/11 : Pelle-Creuse, Dame Bandelette, Boletus (2 images chacun) ; dans leur bulle, ce qu'ils cherchent.
     if (id === "fossoyeur" || id === "bandelette" || id === "boletus") {
-      const key = id === "fossoyeur" ? "pelleCreuse" : id;
-      const art = NUIT[`${key}${Math.floor(Math.abs(this.time) / 650) % 2}`];
+      // Chez eux, ils travaillent (Thomas, 2026-11-29 : « de la consistance aux personnages ») : Pelle-Creuse creuse,
+      // Boletus touille ; ils s'arrêtent et se tournent vers le héros quand il approche.
+      const home = game.themeAt(g.x, g.y) === (id === "fossoyeur" ? "cimetiere" : id === "boletus" ? "cuisineSpores" : "embaumement");
+      const busy = home && Math.max(Math.abs(hero.x - g.x), Math.abs(hero.y - g.y)) > 2;
+      const key = id === "fossoyeur" ? (busy ? "pelleCreuseCreuse" : "pelleCreuse") : id === "boletus" && busy ? "boletusTouille" : id;
+      const art = NUIT[`${key}${Math.floor(Math.abs(this.time) / (busy ? 420 : 650)) % 2}`];
       this.drawMonsterSprite(art.rows, cx, cy, flip, true, art.palette);
       const want = id === "fossoyeur" ? "os_crane" : id === "bandelette" ? "vase_chacal" : "champi_azur";
       if (Math.max(Math.abs(hero.x - g.x), Math.abs(hero.y - g.y)) <= 6) this.drawNpcBubble(cx, cy, itemIconRows(want), ICON_PALETTE);
@@ -3915,7 +3919,7 @@ export class Renderer {
       const alembicName = f.kind === "alambic" ? (f.drained ? "alambicVide" : `alambic${(f.potion ?? "potion_feu").split("_")[1].replace(/^./, (c) => c.toUpperCase())}${visible ? Math.floor(this.time / 300 + f.x) % 2 : 0}`) : null;
       const snowName = f.kind === "bonhomme" && f.drained ? "bonhommeNu" : null;
       // La marmite de Boletus bouillonne (2 images).
-      const potName = f.kind === "marmiteSpores" ? `marmiteSpores${visible ? Math.floor(this.time / 320 + f.x) % 2 : 0}` : null;
+      const potName = !NUIT[f.kind] && NUIT[`${f.kind}0`] ? `${f.kind}${visible ? Math.floor(this.time / 320 + f.x) % 2 : 0}` : null;
       const name = potName ?? snowName ?? alembicName ?? zoneName ?? plateName ?? bathName ?? (f.kind === "statue" && f.hinted ? "statueCracked" : f.kind === "basket" ? `basket${Math.min(3, apples)}` : f.kind === "bell" ? (swing ? `bell${swing}` : "bell") : animated ? `${f.kind}${visible ? (frame + f.x) % 3 : 0}` : f.kind);
       const art0 = (f.kind === "sealedStairs" ? sealedStairsArt(game) : f.kind === "souche" ? { rows: CARILLON.souche, palette: CARILLON_PALETTE } : undefined) ?? DORTOIR[name] ?? TRAINARDS[name] ?? SALLES[name] ?? CLOCHE[name] ?? STATUES[name] ?? BAIN[name] ?? ASSIETTE[name] ?? ZONES[name] ?? SECRET[name] ?? CHAMPI[name] ?? CHAMPI_SALLES[name] ?? ALAMBIC[name] ?? NEIGE[name] ?? CULTE[name] ?? AFFICHE_ART[name] ?? TOMBE[name] ?? SPECIALES[name] ?? NUIT[name] ?? EXPO[name] ?? CONCERT[name] ?? TRAINARDS2[name] ?? VESSES[name] ?? OSSUAIRE[name] ?? CHAPELLE[name] ?? PRETRESSE[name] ?? MUSEE[name] ?? ENIGME[name] ?? (isFlat(f.kind) ? undefined : FERME[name]);
       // Le canard volé (Thomas, 2026-11-18) : la baignoire sans lui (mousse à sa place).

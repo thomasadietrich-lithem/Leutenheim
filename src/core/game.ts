@@ -760,7 +760,10 @@ export class Game {
     // Salle à énigme : ni piège ni cache dans sa salle et sa petite pièce.
     if (fresh && state.enigmas?.length) {
       const inBox = (p: Point) => state.enigmas!.some((e) => p.x >= e.room.x && p.y >= e.room.y && p.x < e.room.x + e.room.w && p.y < e.room.y + e.room.h);
-      state.traps = state.traps.filter((t) => !inBox(t));
+      // Pas de piège non plus juste devant (Thomas, 2026-12-02 : « pas de pièges dans les salles à épreuves ») : deux
+      // cases autour de la salle, porte et couloir d'accès compris.
+      const nearBox = (p: Point) => state.enigmas!.some((e) => p.x >= e.room.x - 2 && p.y >= e.room.y - 2 && p.x < e.room.x + e.room.w + 2 && p.y < e.room.y + e.room.h + 2);
+      state.traps = state.traps.filter((t) => !nearBox(t));
       // Aucun objet posé au sol dans la salle à épreuve (Thomas, 2026-11-24), sauf la clef d'argent : ce qui y serait
       // tombé va sur la case libre la plus proche, dehors.
       const taken = new Set(state.ground.map((g) => `${g.x},${g.y}`));
@@ -9293,7 +9296,12 @@ export class Game {
     const def = QUEST_TASKS[q.id];
     if (def.kind === "fetch") this.inventory.take(def.item!, 1);
     if (def.kind === "collect") for (const i of def.items ?? []) this.inventory.take(i, 1);
-    const leaves = (item: ItemId, count = 1) => (g.items ??= []).push({ item, count });
+    // Un bibelot donné par un PNJ compte dans la limite de la partie (Thomas, 2026-12-02 : « le drop d'artefact est trop
+    // important ») : après lui, plus aucun ne sort au hasard.
+    const leaves = (item: ItemId, count = 1) => {
+      noteUnique(item);
+      (g.items ??= []).push({ item, count });
+    };
     switch (q.id) {
       case "gluck_sac":
         g.drops = (g.drops ?? 0) + 3;
@@ -10529,6 +10537,9 @@ export class Game {
       lines: MAESTRO.opening,
       choices: [
         { id: "partition", label: "« Je vais vous la retrouver »", off: this.quest ? "Une autre tâche en cours" : undefined },
+        // Deux épreuves (Thomas, 2026-12-02 : « Maestro n'a pas d'épreuve »).
+        { id: "diriger", label: "Diriger l'orchestre à sa place", stat: "charisme", dc: "medium", off: g.drumDone ? "Déjà fait" : undefined },
+        { id: "harpe", label: "Accorder la harpe", stat: "intelligence", dc: "easy", off: g.haggled ? "Déjà tenté" : undefined },
         { id: "leave", label: "Partir" },
       ],
     };
@@ -10541,7 +10552,31 @@ export class Game {
     if (!choice || choice.off) return { lines: [], done: false };
     if (id === "leave") return { lines: ["« Revenez au deuxième acte. »"], done: true };
     if (id === "partition" && this.giveTask("maestro_partition")) {
-      return { lines: ["« Bravo ! Elle doit traîner dans une salle de l'étage. Les champignons adorent la musique. »", "(La salle où elle se trouve brille sur la carte.)"], done: true };
+      return { lines: ["« Vous feriez ça ? Elle doit traîner dans une salle de l'étage. Les champignons adorent la musique. »", "(La salle où elle se trouve brille sur la carte.)"], done: true };
+    }
+    if (id === "diriger") {
+      const roll = this.dialogueRoll(choice.stat!, GLUCK.dc[choice.dc!]);
+      g.drumDone = true;
+      if (!roll.success) {
+        this.raiseAlarm(8, g);
+        return { lines: ["(Vous agitez la baguette. Le tambour part trop tôt, la harpe trop tard, le piano pas du tout.)", "« Assez ! On vous entend jusqu'au fond de l'étage ! »"], roll, done: false };
+      }
+      const l = this.floorLoot();
+      (g.items ??= []).push({ item: l.item, count: l.count });
+      g.gold = (g.gold ?? 0) + 12;
+      this.events.push({ type: "feat", npc: "maestro", id: "maestro_diriger" });
+      return { lines: ["(Un geste, et les chaises vides se mettent à jouer. Juste, pour une fois.)", "« Magnifique ! Prenez donc la recette du soir : le public est parti sans payer. »"], roll, done: false };
+    }
+    if (id === "harpe") {
+      const roll = this.dialogueRoll(choice.stat!, GLUCK.dc[choice.dc!]);
+      g.haggled = true;
+      if (!roll.success) {
+        this.hurtHero(1, "une corde de harpe");
+        return { lines: ["(Vous tournez la cheville… trop. La corde casse et vous fouette la joue.)", "« C'était un la. C'était. » (-1 PV)"], roll, done: false };
+      }
+      this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + 5);
+      this.events.push({ type: "feat", npc: "maestro", id: "maestro_harpe" });
+      return { lines: ["(Une note pure monte dans la salle. Vos blessures se détendent.)", "« Ah ! Voilà un la. » (+5 PV)"], roll, done: false };
     }
     return { lines: [], done: false };
   }
@@ -12421,6 +12456,20 @@ export class Game {
     if (monster.purse) this.dropItem(monster.x, monster.y, "or", monster.purse);
     // L'or des monstres monte avec la section (2026-11-18, C : « or fixe à faire monter »).
     else if (def && this.rng.chance(def.goldChance)) this.dropItem(monster.x, monster.y, "or", lessGold(this.rng.int(1, def.goldMax) * (1 + sectionOf(this.depth))));
+    // Un peu de butin sur les monstres (Thomas, 2026-12-02) : parfois une potion, une torche, quelques flèches (pas de
+    // nourriture : la section 2 en a déjà assez).
+    const itemChance = (def as MonsterDef | undefined)?.itemChance ?? 0;
+    if (byHero && !monster.boss && itemChance > 0 && this.rng.chance(itemChance)) {
+      const roll = this.rng.next();
+      const rarity = roll < 0.72 ? "common" : roll < 0.95 ? "uncommon" : "rare";
+      const keep = (k: string, id: string) => (k === "use" && !(ITEMS[id as ItemId] as ItemDef).heal) || k === "ammo";
+      const pool = lootPool(this.depth, keep, rarity);
+      const list = pool.length > 0 ? pool : lootPool(this.depth, keep);
+      if (list.length > 0) {
+        const item = list[this.rng.int(0, list.length - 1)];
+        this.dropItem(monster.x, monster.y, item, ITEMS[item].kind === "ammo" ? this.rng.int(2, 4) : 1);
+      }
+    }
     // Le boss vaincu relève d'abord le niveau maximal : son XP compte.
     if (monster.boss) this.bossDefeated({ x: monster.x, y: monster.y });
     // Le Kobold du bain vaincu : sa dague tombe du porte-serviettes.

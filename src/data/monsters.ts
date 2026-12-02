@@ -17,6 +17,8 @@ export interface MonsterDef {
   /** Chance qu'il laisse tomber de l'or, et combien au plus. */
   goldChance: number;
   goldMax: number;
+  /** Chance qu'il laisse tomber un objet (potion, nourriture, flèches…) à sa mort (Thomas, 2026-12-02 : « un peu de drop sur les mobs »). */
+  itemChance?: number;
   /** Chance par tour de remarquer le héros quand il est en vue. */
   noticeChance: number;
   color: string;
@@ -91,7 +93,7 @@ export const MONSTERS = {
     xpMin: 1,
     xpMax: 3,
     goldChance: 0.35,
-    goldMax: 4,
+    goldMax: 4, itemChance: 0.1,
     noticeChance: 0.4,
     color: "#d9763a",
     blood: "yellow",
@@ -130,7 +132,7 @@ export const MONSTERS = {
     xpMin: 2,
     xpMax: 3,
     goldChance: 0.35,
-    goldMax: 4,
+    goldMax: 4, itemChance: 0.12,
     noticeChance: 0.45,
     color: "#a87c4a",
     blood: "yellow",
@@ -174,7 +176,7 @@ export const MONSTERS = {
     xpMin: 5,
     xpMax: 7,
     goldChance: 0,
-    goldMax: 0,
+    goldMax: 0, itemChance: 0.15,
     noticeChance: 0.6,
     color: "#6e5a86",
     blood: "green",
@@ -215,7 +217,7 @@ export const MONSTERS = {
     xpMin: 3,
     xpMax: 5,
     goldChance: 0.35,
-    goldMax: 6,
+    goldMax: 6, itemChance: 0.12,
     noticeChance: 0.45,
     color: "#8a6a44",
     blood: "yellow",
@@ -237,7 +239,7 @@ export const MONSTERS = {
     xpMin: 3,
     xpMax: 4,
     goldChance: 0.2,
-    goldMax: 4,
+    goldMax: 4, itemChance: 0.1,
     noticeChance: 0.25,
     color: "#7f9a84",
     blood: "green",
@@ -279,7 +281,7 @@ export const MONSTERS = {
     xpMin: 4,
     xpMax: 5,
     goldChance: 0.25,
-    goldMax: 6,
+    goldMax: 6, itemChance: 0.12,
     noticeChance: 0.35,
     color: "#e8e0c8",
     blood: "black",
@@ -303,7 +305,7 @@ export const MONSTERS = {
     xpMin: 4,
     xpMax: 5,
     goldChance: 0.25,
-    goldMax: 6,
+    goldMax: 6, itemChance: 0.15,
     noticeChance: 0.45,
     color: "#d8d0b8",
     blood: "black",
@@ -367,7 +369,7 @@ export const MONSTERS = {
     xpMin: 5,
     xpMax: 6,
     goldChance: 0.4,
-    goldMax: 8,
+    goldMax: 8, itemChance: 0.15,
     noticeChance: 0.45,
     color: "#4a4a6e",
     blood: "red",
@@ -387,7 +389,7 @@ export const MONSTERS = {
     xpMin: 9,
     xpMax: 11,
     goldChance: 0,
-    goldMax: 0,
+    goldMax: 0, itemChance: 0.3,
     noticeChance: 1,
     color: "#8c8c96",
     blood: "black",
@@ -412,7 +414,7 @@ export const MONSTERS = {
     xpMin: 3,
     xpMax: 5,
     goldChance: 0.3,
-    goldMax: 5,
+    goldMax: 5, itemChance: 0.12,
     noticeChance: 0.3,
     color: "#8a5ac0",
     blood: "green",

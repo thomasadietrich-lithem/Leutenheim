@@ -805,7 +805,7 @@ function reveal(e: GameEvent): void {
     );
     if (foe) shownHp = Math.max(0, shownHp - r.damage);
     // L'armure a retenu une partie du coup : on le montre (bleu, au-dessus des dégâts).
-    if (foe && r.hit && r.soaked) renderer.addFloatingText(e.target.x, e.target.y, `Absorbé ${r.soaked}`, "#9fc8ff");
+    if (foe && r.hit && r.soaked) renderer.addFloatingText(e.target.x, e.target.y, `Défense −${r.soaked}`, "#9fc8ff");
     if (r.hit) lastBlowFrom.set(e.target.id, { x: e.attacker.x, y: e.attacker.y });
     if (!foe && r.hit && !e.ranged) fight.melee = true;
     // Critique du héros : l'image s'arrête un dixième de seconde. Gros coup encaissé : l'écran tremble.
@@ -1329,7 +1329,8 @@ function reveal(e: GameEvent): void {
       if (game.isVisible(e.x, e.y)) renderer.addFloatingText(e.x, e.y, `${e.n}…`, "#c8a0ff");
       sfx.play("click");
     } else {
-      for (const c of e.cells) renderer.addPuff(c.x, c.y, true);
+      renderer.addArcaneBlast(e.x, e.y, e.cells);
+      renderer.shake(1.5);
       renderer.addFloatingText(e.x, e.y, "BOUM !", "#e0d0ff");
       for (const d of e.doors) renderer.addFloatingText(d.x, d.y, "Crac !", "#d8c8a0");
       sfx.play("heavy");
@@ -2800,8 +2801,8 @@ const POTION_SHADES: Record<string, string[]> = {
   stone: ["#a4abc8", "#7f88a6", "#d8dce8"],
   discord: ["#f08ab8", "#b04a7a", "#ffd0e4"],
   grow: ["#b48ce0", "#7a5aa0", "#e0ccf8"],
-  // Huile dorée, bien distincte du poison vert (Thomas, 2026-11-25).
-  slip: ["#f0d84a", "#c8a818", "#fff3b0"],
+  // Huile vert d'eau irisée : ni le poison vert, ni la jouvence jaune (Thomas, 2026-11-25 puis 2026-12-02).
+  slip: ["#5ee0cc", "#1e8a7a", "#b0f4e8"],
 };
 
 /** À qui l'on parle : Gluck (quête 01) ou Sœur Osseuse (quête 02). */
@@ -2963,7 +2964,8 @@ const CMP_ICONS = {
   up: ["....K....", "...KEK...", "..KEEEK..", ".KEEEEEK.", "KKKEEEKKK", "..KEEEK..", "..KEEEK..", "..KKKKK.."],
   down: ["..KKKKK..", "..KRRRK..", "..KRRRK..", "KKKRRRKKK", ".KRRRRRK.", "..KRRRK..", "...KRK...", "....K...."],
   same: [".......", ".......", "KKKKKKK", "KSSSSSK", "KKKKKKK", "KSSSSSK", "KKKKKKK"],
-  damage: ["......KK", ".....KWK", "....KWK.", ".K.KWK..", "..KWK...", "..KGK...", ".KGKK...", "KK......"],
+  // Une vraie petite épée (Thomas, 2026-12-02 : « revoir le picto des dommages ») : lame, garde dorée, poignée de cuir.
+  damage: ["........K.", ".......KWK", "......KWWK", ".....KWSK.", "..K.KWSK..", ".KGKWSK...", "..KgKK....", ".KBKGK....", "KbK.K.....", ".K........"],
   speed: ["...KKK..", "..KYYK..", "..KYK...", ".KYYYYK.", "...KYK..", "..KYK...", "..KK....", "........"],
   range: ["..KKKK..", ".KRWWRK.", "KRWRRWRK", "KWRYYRWK", "KWRYYRWK", "KRWRRWRK", ".KRWWRK.", "..KKKK.."],
   armor: ["KKKKKKKK", "KSSSSSDK", "KSSUUSDK", "KSUUUUDK", ".KSUUDK.", ".KSSSDK.", "..KSDK..", "...KK..."],
@@ -2997,7 +2999,7 @@ function compareNode(def: ItemDef): HTMLElement | null {
     chips.push({ icon: "armor", delta, text: delta === 0 ? "même CA" : `${fmt(delta)} CA` });
     // Amorti par coup (Thomas, 2026-11-27) : seulement s'il change.
     const soak = slot === "armor" ? (def.reduction ?? 0) - (other?.reduction ?? 0) : 0;
-    if (soak !== 0) chips.push({ icon: "armor", delta: soak, text: `absorbe ${fmt(soak)}` });
+    if (soak !== 0) chips.push({ icon: "armor", delta: soak, text: `défense ${fmt(soak)}` });
   } else {
     const delta = (def.attackBonus ?? 0) - (other?.attackBonus ?? 0);
     const range = (def.range ?? 0) - (other?.range ?? 0);
@@ -3032,7 +3034,7 @@ function itemCard(def: ItemDef, count = 1, note = ""): HTMLElement {
   if (def.lightTurns) rows.push(["Lumière", `${def.lightTurns} tours`]);
   if (def.level) rows.push(["Niveau", `${def.level}${game.tooLow(def) ? " (trop bas)" : ""}`]);
   if (def.armorClass) rows.push(["Armure", `CA ${def.armorClass}`]);
-  if (def.reduction) rows.push(["Absorption", `${Math.max(0, def.reduction - 1)} à ${def.reduction + 1} par coup`]);
+  if (def.reduction) rows.push(["Défense", `${Math.max(0, def.reduction - 1)} à ${def.reduction + 1} par coup`]);
   if (def.acBonus) rows.push(["Armure", `+${def.acBonus} CA`]);
   if (def.kind !== "gold") rows.push(["Place", `${def.w} × ${def.h}`]);
   const stats = el("div", "item-card-stats");
@@ -3058,7 +3060,7 @@ function miniCard(def: ItemDef, count: number, note: string): HTMLElement {
   if (def.stunOn) bits.push(`assomme sur ${def.stunOn}+`);
   if (def.range) bits.push(`portée ${def.range}`);
   if (def.armorClass) bits.push(`CA ${def.armorClass}`);
-  if (def.reduction) bits.push(`absorbe ${Math.max(0, def.reduction - 1)} à ${def.reduction + 1}`);
+  if (def.reduction) bits.push(`défense ${Math.max(0, def.reduction - 1)} à ${def.reduction + 1}`);
   if (def.acBonus) bits.push(`+${def.acBonus} CA`);
   if (def.bagCols) bits.push(`${def.bagCols} × ${def.bagRows} cases`);
   if (def.level) bits.push(`Lv${def.level}${game.tooLow(def) ? " (trop bas)" : ""}`);
@@ -3892,7 +3894,7 @@ function renderCharacter(): void {
     row("Discrétion", signedBonus(game.stealthBonus())),
     row("Attaque", signedBonus(game.hero.attackBonus)),
     row("Classe d'armure", String(game.hero.armorClass), undefined, true),
-    row("Absorption", game.absorption() > 0 ? `${Math.max(0, game.absorption() - 1)} à ${game.absorption() + 1} par coup` : "aucun"),
+    row("Défense", game.absorption() > 0 ? `${Math.max(0, game.absorption() - 1)} à ${game.absorption() + 1} par coup` : "aucune"),
   );
   $("char-stats").replaceChildren(grid);
 

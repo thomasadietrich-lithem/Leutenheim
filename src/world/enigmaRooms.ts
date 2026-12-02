@@ -197,6 +197,12 @@ export function placeEnigma(floor: Floor, furniture: Furniture[], rng: Rng, kind
   }
   let curRoom: Room | null = null;
   let curHost: number | null = null;
+  /** La porte de la salle : on entre FACE à l'énigme (Thomas, 2026-12-02 : « pas sur le côté »). */
+  let curDoor: Point | null = null;
+  // Deux passes : d'abord seulement les salles où la petite pièce tient EN FACE de la porte, puis n'importe quel mur.
+  let strict = true;
+  for (const pass of [true, false]) {
+  strict = pass;
   const byEntrances = [...hosts].sort((a, b) => Math.min(2, entrances(floor, floor.rooms[a])) - Math.min(2, entrances(floor, floor.rooms[b])));
   for (const host of byEntrances) {
     const r = floor.rooms[host];
@@ -222,6 +228,7 @@ export function placeEnigma(floor: Floor, furniture: Furniture[], rng: Rng, kind
         sealed.push(c);
       }
       if (!map.isDoor(door.x, door.y)) map.set(door.x, door.y, Tile.DoorClosed);
+      curDoor = door;
       trimDeadEnds(sealed);
       const built = build(r, host);
       if (!built) {
@@ -262,6 +269,7 @@ export function placeEnigma(floor: Floor, furniture: Furniture[], rng: Rng, kind
       const host = floor.rooms.length - 1;
       curRoom = dug.room;
       curHost = host;
+      curDoor = dug.entry;
       const built = build(dug.room, host);
       const after = built ? reachable(floor) : null;
       const blocked = (i: number) => !map.isWalkable(i % map.width, Math.floor(i / map.width));
@@ -270,6 +278,7 @@ export function placeEnigma(floor: Floor, furniture: Furniture[], rng: Rng, kind
       floor.rooms.pop();
       undo();
     }
+  }
   }
   return null;
 
@@ -303,7 +312,9 @@ export function placeEnigma(floor: Floor, furniture: Furniture[], rng: Rng, kind
         // (u : le long de la salle ; v : en travers) → case.
         const P = (u: number, v: number): Point => (tall ? { x: r.x + v, y: r.y + u } : { x: r.x + u, y: r.y + v });
         for (let o = 0; o + 6 <= len; o++) {
-        for (const end of [0, len - 1]) {
+        // La clef et le coffre au bout le plus loin de la porte : on entre face à eux.
+        const far = (u: number) => (curDoor ? Math.abs(P(u, 0).x - curDoor.x) + Math.abs(P(u, 0).y - curDoor.y) : 0);
+        for (const end of [0, len - 1].sort((a, b) => far(b) - far(a))) {
         const cells: [Point, string, Point][] = [
           // Contre le mur de gauche / droite (dos de bois côté mur), ou du haut (face vers la salle) / du bas (dos).
           [P(o + 1, 0), tall ? "cibleNoireG" : "cibleNoireH", P(o + 1, -1)],
@@ -323,22 +334,35 @@ export function placeEnigma(floor: Floor, furniture: Furniture[], rng: Rng, kind
       }
       return null;
     }
+    // D'abord sur le mur EN FACE de la porte ; à défaut seulement, un autre mur.
     for (let attempt = 0; attempt < 8; attempt++) {
-      const done = tryPocket();
+      const want = strict ? facing(r) : undefined;
+      if (strict && !want) return null;
+      const done = tryPocket(want);
       if (done) return done;
     }
     return null;
   }
 
+  /** Le sens (de la salle vers le mur) du mur en face de la porte. */
+  function facing(r: Room): Point | undefined {
+    const d = curDoor;
+    if (!d) return undefined;
+    if (d.y < r.y) return { x: 0, y: 1 };
+    if (d.y >= r.y + r.h) return { x: 0, y: -1 };
+    if (d.x < r.x) return { x: 1, y: 0 };
+    return { x: -1, y: 0 };
+  }
+
   /** Les autres énigmes : une petite pièce taillée derrière un mur de la salle (un mur tiré au hasard à chaque essai). */
-  function tryPocket(): PlacedEnigma | null {
+  function tryPocket(wantDir?: Point): PlacedEnigma | null {
     const r = curRoom!;
     const host = curHost!;
     // Les autres : une petite pièce derrière un mur (3 de large ; la glisse, 3 de profondeur).
     const D = kind === "glisse" ? 3 : 2;
     const tiles0 = map.tiles.slice();
     const furn0 = furniture.length;
-    const pocket = carvePocket(floor, furniture, rng, host, 3, D);
+    const pocket = carvePocket(floor, furniture, rng, host, 3, D, undefined, wantDir);
     if (!pocket) return null;
     const { entry: e, dir, room: pk } = pocket;
     const along = dir.y !== 0 ? { x: 1, y: 0 } : { x: 0, y: 1 };

@@ -241,7 +241,7 @@ export type GameEvent =
   | { type: "chasm"; what: "monster" | "creak" | "hero"; actor?: Actor; x: number; y: number; damage?: number }
   /** Bal macabre : la musique s'arrête (le héros est vu, un bruit, un coup porté). */
   | { type: "ball"; what: "seen" | "noise" | "struck"; x: number; y: number }
-  | { type: "feat"; npc: "plumeau" | "vernis" | "clavicule" | "osselet" | "morillon" | "fossoyeur" | "bandelette" | "boletus"; id: string }
+  | { type: "feat"; npc: "plumeau" | "vernis" | "maestro" | "clavicule" | "osselet" | "morillon" | "fossoyeur" | "bandelette" | "boletus"; id: string }
   /** Artefacts qui s'utilisent : faux mur peint (puis effacé), diapason qui vibre. */
   | { type: "artifact"; what: "paint" | "unpaint" | "fork"; x?: number; y?: number; traps?: number; secret?: boolean }
   /** Rang II des voies (2026-11-17) : riposte, tourbillon (ennemis touchés), charge, cri de guerre (ennemis touchés, fuyards). */

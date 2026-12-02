@@ -1,7 +1,7 @@
 import { ItemId } from "../data/items";
 
 /** Palette commune aux icônes : une lettre par couleur, « . » pour le vide. */
-export const PALETTE: Record<string, string> = { K: "#120d08", W: "#f4f7ff", S: "#c3cbe0", D: "#7f88a6", G: "#f0c050", g: "#a87c1c", B: "#9a6a34", b: "#5a3817", R: "#d03a44", r: "#8e1f28", L: "#e6dcc0", C: "#6e7594", c: "#a4abc8", T: "#b9824a", t: "#7a5230", P: "#7a5aa0", p: "#4a3266", H: "#3a4058", U: "#4a8fd0", u: "#2a5a94", V: "#9fd0f4", E: "#5cc860", e: "#2e7a38", O: "#e8782a", Y: "#ffe27a", A: "#b8e05a", a: "#5e8a2a", n: "#3c2814", Q: "#b48ce0", J: "#8ef0a0", Z: "#d8c8a0", z: "#a08c64", X: "#ff9a3a", x: "#c03a1a", F: "#ffd84a", f: "#c89a14", I: "#6ad0ff", i: "#2a7ac8", "1": "#7a0e14", "2": "#b0202a", "3": "#e04048", "4": "#2a5a12", "5": "#4f8e1e", "6": "#8ccc3a", "7": "#5a2a10", "8": "#3a3a50", m: "#8a7210", N: "#c8a818", y: "#f0d84a", "0": "#0c0a0e", "9": "#2a2630", k: "#5a5466", M: "#f08ab8", q: "#b04a7a" };
+export const PALETTE: Record<string, string> = { K: "#120d08", W: "#f4f7ff", S: "#c3cbe0", D: "#7f88a6", G: "#f0c050", g: "#a87c1c", B: "#9a6a34", b: "#5a3817", R: "#d03a44", r: "#8e1f28", L: "#e6dcc0", C: "#6e7594", c: "#a4abc8", T: "#b9824a", t: "#7a5230", P: "#7a5aa0", p: "#4a3266", H: "#3a4058", U: "#4a8fd0", u: "#2a5a94", V: "#9fd0f4", E: "#5cc860", e: "#2e7a38", O: "#e8782a", Y: "#ffe27a", A: "#b8e05a", a: "#5e8a2a", n: "#3c2814", Q: "#b48ce0", J: "#8ef0a0", Z: "#d8c8a0", z: "#a08c64", X: "#ff9a3a", x: "#c03a1a", F: "#ffd84a", f: "#c89a14", I: "#6ad0ff", i: "#2a7ac8", "1": "#7a0e14", "2": "#b0202a", "3": "#e04048", "4": "#2a5a12", "5": "#4f8e1e", "6": "#8ccc3a", "7": "#5a2a10", "8": "#3a3a50", m: "#8a7210", N: "#c8a818", y: "#f0d84a", "0": "#0c0a0e", "9": "#2a2630", k: "#5a5466", M: "#f08ab8", q: "#b04a7a", h: "#5ee0cc", j: "#1e8a7a", l: "#0e4a42", v: "#b0f4e8" };
 
 /**
  * Icônes en pixels des objets : chaque ligne de texte est une rangée de pixels. Les objets d'une case font
@@ -2551,21 +2551,21 @@ const ICONS: Record<ItemId, string[]> = {
     "......KKKK......",
     "................",
   ],
-  // Potion glissante (2026-11-13) : la même fiole, verdâtre et huileuse.
+  // Potion glissante : la même fiole, huile vert d'eau irisée (Thomas, 2026-12-02 : trop proche de la jouvence jaune).
   potion_glissante: [
     ".......KK.......",
     "......KbBK......",
     "......KBbK......",
-    ".....KcyycK.....",
-    ".....KKcyKK.....",
-    "....KcyyyycK....",
-    "...KcyyyyyycK...",
-    "..KcyWyyyyNNcK..",
-    "..KcyWyyyNNNcK..",
-    "..KcyyyyNNNNNK..",
-    "..KcyyyNNNNNcK..",
-    "...KcyNNNNNcK...",
-    "....KcNNNNcK....",
+    ".....KchhcK.....",
+    ".....KKchKK.....",
+    "....KchhhhcK....",
+    "...KchhhhhhcK...",
+    "..KchWhhhMjjcK..",
+    "..KchWhhhjjjcK..",
+    "..KchhhhjMjjjK..",
+    "..KchhhjjjjjcK..",
+    "...KchjjjjjcK...",
+    "....KcjjjjcK....",
     ".....KccccK.....",
     "......KKKK......",
     "................",
@@ -2963,7 +2963,7 @@ export const BLOOD = {
   },
   // Sang jaune des Kobolds et noir des araignées (Thomas, 2026-11-12) : les mêmes formes que le vert, autres couleurs.
   get yellow() {
-    return memoColor("yellow", this.green, { "4": "m", "5": "N", "6": "y" });
+    return memoColor("yellow", this.green, { "4": "l", "5": "j", "6": "h" });
   },
   get black() {
     return memoColor("black", this.green, { "4": "0", "5": "9", "6": "k" });
@@ -2998,7 +2998,7 @@ export const BLOOD = {
     return memoColor("pGrow", this.puddle, { "4": "p", "5": "P", "6": "Q" });
   },
   get pSlip() {
-    return memoColor("pSlip", this.puddle, { "4": "m", "5": "N", "6": "y" });
+    return memoColor("pSlip", this.puddle, { "4": "l", "5": "j", "6": "h" });
   },
 };
 
@@ -3211,13 +3211,13 @@ export const STATUS_ICONS = {
   glissant: [
     "................",
     ".......KK.......",
-    "......KAAK......",
-    ".....KAAAAK.....",
-    "....KAAWAAAK....",
-    "....KAWAAAaK....",
-    "...KAAAAAAaaK...",
-    "...KAAAAAaaaK...",
-    "....KAAAaaaK....",
+    "......KhhK......",
+    ".....KhhhhK.....",
+    "....KhhWhhhK....",
+    "....KhWhhhjK....",
+    "...KhhhhhhjjK...",
+    "...KhhhhhjjjK...",
+    "....KhhhjjjK....",
     ".....KKKKKK.....",
     "................",
     ".KKKKKKKK.......",

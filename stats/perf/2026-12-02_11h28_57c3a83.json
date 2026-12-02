@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-02T11:28:05.661Z",
+ "commit": "57c3a83",
+ "note": "Zoom : cases à leur taille tout de suite, blocs posés à l'échelle pendant le geste, peu de blocs neufs par image ; souffle violet de la bombe",
+ "logic": {
+  "tickMs": 3.5,
+  "lightMs": 1.09,
+  "visionMs": 0.24
+ },
+ "scenes": {
+  "immobile": {
+   "n": 69,
+   "avg": 35.3,
+   "p95": 66.8,
+   "max": 83.4,
+   "fps": 28,
+   "js": 15
+  },
+  "marche": {
+   "n": 156,
+   "avg": 31.9,
+   "p95": 50,
+   "max": 66.7,
+   "fps": 31,
+   "js": 10
+  },
+  "retour": {
+   "n": 121,
+   "avg": 41.2,
+   "p95": 66.6,
+   "max": 83.3,
+   "fps": 24,
+   "js": 12
+  },
+  "zoom": {
+   "n": 114,
+   "avg": 23.1,
+   "p95": 49.9,
+   "max": 66.7,
+   "fps": 43,
+   "js": 24
+  },
+  "combat": {
+   "n": 184,
+   "avg": 22.6,
+   "p95": 33.4,
+   "max": 166.7,
+   "fps": 44,
+   "js": 31
+  },
+  "donjon": {
+   "n": 224,
+   "avg": 22.3,
+   "p95": 33.4,
+   "max": 100,
+   "fps": 45,
+   "js": 20
+  }
+ },
+ "errors": []
+}

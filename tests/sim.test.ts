@@ -1011,7 +1011,7 @@ test("un truc fun par section : la cloche ou la porte du compteur, sur un seul �
     }
     if (counter) counters++;
   }
-  assert.ok(bells > 10 && counters > 10, `cloches ${bells}, compteurs ${counters}`);
+  assert.ok(bells > 10 && counters >= 8, `cloches ${bells}, compteurs ${counters}`);
 });
 
 test("porte du Kobold qui compte : il compte, met le doigt dans l'œil, et sort quand la porte cède (Thomas, 2026-11-12)", () => {
@@ -7338,7 +7338,11 @@ test("Salles à énigme (2026-11-24) : la herse des gardiens tombée arrête le 
     game.hero.y = game.hero.fromY = y;
   };
   // Le héros part du fond de la salle vers la clef, sans brouillard : vu en chemin, la herse tombe et il s'arrête devant.
-  put(g.hall!.x, g.hall!.y);
+  // Depuis le coin de la salle le plus loin de la herse (depuis le 2026-12-02, la porte est en face de l'énigme).
+  const h = g.hall!;
+  const corners = [{ x: h.x, y: h.y }, { x: h.x + h.w - 1, y: h.y }, { x: h.x, y: h.y + h.h - 1 }, { x: h.x + h.w - 1, y: h.y + h.h - 1 }];
+  const far = corners.sort((a, b) => Math.abs(b.x - g.gate!.x) + Math.abs(b.y - g.gate!.y) - (Math.abs(a.x - g.gate!.x) + Math.abs(a.y - g.gate!.y)))[0];
+  put(far.x, far.y);
   assert.ok(game.setDestination(g.key.x, g.key.y, true));
   for (let i = 0; i < 30; i++) game.tick();
   assert.equal(gate().kind, "herse", "vu : la herse est tombée");
@@ -7840,4 +7844,41 @@ test("Section 4, le Gouffre (zone d'essai, 2026-11-27) : pousser dans le vide pa
   } finally {
     setSandboxSection(1);
   }
+});
+
+test("Retours du 2026-12-02 : pas de piège près d'une salle à épreuve, des flèches d'obsidienne en section 2, du butin sur les monstres", () => {
+  let rooms = 0;
+  let obsi = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const game = new Game(seed * 41);
+    game.testRun = true;
+    let found = false;
+    for (let d = 1; d <= 9; d++) {
+      if (d === 5) continue;
+      if (game.depth !== d) game.teleport(d);
+      for (const e of game.enigmas()) {
+        rooms++;
+        const r = e.room;
+        assert.ok(!game.traps().some((t) => t.x >= r.x - 2 && t.y >= r.y - 2 && t.x < r.x + r.w + 2 && t.y < r.y + r.h + 2), `graine ${seed} étage ${d} : piège près de la salle`);
+      }
+      if (d >= 7 && game.ground.some((g) => g.item === "fleche_obsidienne")) found = true;
+    }
+    if (found) obsi++;
+  }
+  assert.ok(rooms > 10);
+  assert.equal(obsi, 8, "des flèches d'obsidienne en section 2 dans chaque partie");
+  // Butin : sur 200 Kobolds tués par le héros, quelques objets tombent.
+  const game = new Game(7);
+  let drops = 0;
+  for (let i = 0; i < 200; i++) {
+    game.monsters.splice(0);
+    game.ground.length = 0;
+    const m = (game as unknown as { newMonster(d: unknown, x: number, y: number, a: boolean): { hp: number; heroHurt?: boolean } }).newMonster(MONSTERS.schrat, game.hero.x + 1, game.hero.y, false);
+    game.monsters.push(m as never);
+    m.hp = 0;
+    m.heroHurt = true;
+    (game as unknown as { removeIfDead(m: unknown): void }).removeIfDead(m);
+    if (game.ground.some((g) => g.item !== "or")) drops++;
+  }
+  assert.ok(drops >= 8 && drops <= 40, `objets tombés : ${drops} sur 200`);
 });

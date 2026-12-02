@@ -146,3 +146,4 @@ Image moyenne en ms (processeur ×4, 412 × 915, densité 3, salle d'essai) ; pl
 | 2026-11-27_21h19 | 3b43e24 | 38.3 | 28.4 | 25.8 | 22.8 | 18.1 | 17.4 | 4.17 | 1.91 | nuit : cimetière, embaumement, bal macabre, cuisine aux spores, 3 PNJ |
 | 2026-11-27_21h30 | a65849c | 34.3 | 37.5 | 32.7 | 20 | 21.4 | 21.2 | 4.01 | 1.1 | section 4 (zone d'essai) : vide, passerelles, trouées, planches pourries, Vespère |
 | 2026-11-29_19h01 | dce4e0f | 42 | 38.9 | 41 | 44 | 21.2 | 26.9 | 3.33 | 2.02 | salles de la nuit v2 (mausolée, lanternes, Anubis, braseros, organiste, candélabres…), clefs plus fréquentes, dégagement = tour gagné |
+| 2026-12-02_11h28 | 57c3a83 | 35.3 | 31.9 | 41.2 | 23.1 | 22.6 | 22.3 | 3.5 | 1.09 | Zoom : cases à leur taille tout de suite, blocs posés à l'échelle pendant le geste, peu de blocs neufs par image ; souffle violet de la bombe |

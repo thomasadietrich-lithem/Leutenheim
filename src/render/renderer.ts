@@ -257,7 +257,8 @@ const SHADOW_PALETTE: Record<string, string> = { X: "#0a0612", o: "#4a2e66" };
 /** Côté d'un bloc de cases dessiné d'une pièce (performances, Thomas 2026-11-13 : « ralentissements quand la carte est chargée »). */
 const CHUNK = 8;
 /** Blocs refaits au plus par image juste après un zoom. */
-const CHUNK_BUDGET = 6;
+const CHUNK_BUDGET = 4;
+const NEW_CHUNK_BUDGET = 3;
 
 /** Dessine l'état du jeu sur le Canvas. */
 /** Les taches qui sont du sang (le réglage « Sang : non » les cache ; suie et flaques de potion restent). */
@@ -807,7 +808,7 @@ export class Renderer {
 
   private smoke: { x: number; y: number; age: number; life: number; drift: number; size: number }[] = [];
   /** Petits nuages « Pouf ! » (Gluck qui disparaît) : une case, environ 0,6 s. */
-  private puffs: { x: number; y: number; age: number; poison?: boolean }[] = [];
+  private puffs: { x: number; y: number; age: number; poison?: boolean; arcane?: boolean }[] = [];
   /** Après un lancer, les monstres ne bougent qu'une fois l'objet tombé : leur avancée dans le pas (null : comme le héros). */
   monsterProgress: number | null = null;
   /** Cases dont le feu ou le gaz ne doit apparaître qu'à l'éclatement de la fiole (clé « x,y » → instant). */
@@ -1118,19 +1119,42 @@ export class Renderer {
     this.puffs.push({ x, y, age: 0, poison });
   }
 
+  /**
+   * Souffle de la BOMBE ARCANIQUE (Thomas, 2026-12-02 : « revoir la fumée des bombes arcaniques ») : au lieu du nuage
+   * vert du poison, une onde violette qui part du centre et court le long des bras de la croix (une case après l'autre),
+   * cœur blanc-mauve puis fumée violet sombre qui s'effiloche ; quelques étincelles.
+   */
+  addArcaneBlast(cx: number, cy: number, cells: readonly { x: number; y: number }[]): void {
+    for (const c of cells) {
+      const d = Math.abs(c.x - cx) + Math.abs(c.y - cy);
+      this.puffs.push({ x: c.x, y: c.y, age: -d * 70, arcane: true });
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 2 + Math.random() * 3;
+      this.drops.push({ x: cx + 0.5, y: cy + 0.45, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.5, color: ["#f4e8ff", "#c8a0ff", "#8a52e0"][i % 3], age: 0, life: 220 + Math.random() * 200 });
+    }
+  }
+
   /** Un nuage blanc-gris qui gonfle d'un coup, en boules, puis s'effiloche et s'efface. */
   private drawPuffs(ox: number, oy: number, dt: number): void {
     const { ctx, tile } = this;
-    this.puffs = this.puffs.filter((p) => (p.age += dt) < (p.poison ? 1100 : 650));
+    const life = (p: { poison?: boolean; arcane?: boolean }) => (p.arcane ? 900 : p.poison ? 1100 : 650);
+    this.puffs = this.puffs.filter((p) => (p.age += dt) < life(p));
     for (const p of this.puffs) {
-      const t = p.age / (p.poison ? 1100 : 650);
-      const k = p.poison ? 1.6 : 1;
+      if (p.age < 0) continue;
+      const t = p.age / life(p);
+      const k = p.poison ? 1.6 : p.arcane ? 1.25 : 1;
       const grow = 1 - Math.pow(1 - Math.min(1, t * 2.2), 3);
       const alpha = t < 0.35 ? 0.95 : 0.95 * (1 - (t - 0.35) / 0.65);
       const cx = ox + (p.x + 0.5) * tile;
       const cy = oy + (p.y + 0.45) * tile - t * tile * 0.25;
       const blobs = [[0, 0, 0.3], [-0.26, 0.08, 0.2], [0.27, 0.06, 0.21], [-0.13, -0.2, 0.19], [0.15, -0.19, 0.2], [0, 0.2, 0.18]];
-      const colors = p.poison
+      // Arcane : un éclair blanc-mauve au début, puis une fumée violet sombre.
+      const flash = p.arcane ? Math.max(0, 1 - t * 4) : 0;
+      const colors = p.arcane
+        ? ([[1.2, `rgba(40,18,64,${(alpha * 0.75).toFixed(3)})`], [1, `rgba(${Math.round(120 + 120 * flash)},${Math.round(80 + 150 * flash)},${Math.round(170 + 80 * flash)},${(alpha * 0.9).toFixed(3)})`]] as const)
+        : p.poison
         ? [[1.18, `rgba(30,70,24,${(alpha * 0.8).toFixed(3)})`], [1, `rgba(150,214,96,${(alpha * 0.92).toFixed(3)})`]] as const
         : [[1.18, `rgba(60,54,70,${(alpha * 0.8).toFixed(3)})`], [1, `rgba(236,232,244,${alpha.toFixed(3)})`]] as const;
       for (const [layer, color] of colors) {
@@ -2372,32 +2396,22 @@ export class Renderer {
     frameScale = screenScale();
     this.cellBudget = CELL_BUDGET;
     this.chunkBudget = CHUNK_BUDGET;
-    const target = this.snapTile();
-    if (target !== this.tile && performance.now() - this.zoomAt > ZOOM_SETTLE_MS) this.tile = target;
-    const zs = target / this.tile;
-    if (Math.abs(zs - 1) < 0.001) {
-      this.drawScene(game, progress, dt, ghosts, aimRange, aimTarget);
-      return;
+    this.newChunkBudget = NEW_CHUNK_BUDGET;
+    // Les cases prennent TOUT DE SUITE leur nouvelle taille, en pixels réels entiers (Thomas, 2026-12-02 : « chutes
+    // d'images au dézoom en fin d'étage lourd, les tuiles gigotent ») : avant, pendant le geste, toute la scène était
+    // agrandie d'un coefficient quelconque, et chaque bloc de cases tombait à cheval sur les pixels (les blocs bougeaient
+    // l'un contre l'autre). Pendant le geste, rien n'est redessiné : les blocs déjà faits sont posés mis à l'échelle,
+    // calés sur les pixels ; une fois le geste fini, ils sont refaits peu à peu.
+    this.tile = this.snapTile();
+    if (!settled) {
+      this.cellBudget = 0;
+      this.chunkBudget = 0;
+      this.newChunkBudget = 1;
     }
-    const { ctx } = this;
-    const W = this.width;
-    const H = this.height;
-    ctx.save();
-    ctx.fillStyle = COLORS.background;
-    ctx.fillRect(0, 0, W, H);
-    ctx.translate(W / 2, H / 2);
-    ctx.scale(zs, zs);
-    ctx.translate(-W / (2 * zs), -H / (2 * zs));
-    this.width = W / zs;
-    this.height = H / zs;
-    try {
-      this.drawScene(game, progress, dt, ghosts, aimRange, aimTarget);
-    } finally {
-      this.width = W;
-      this.height = H;
-      ctx.restore();
-    }
+    this.drawScene(game, progress, dt, ghosts, aimRange, aimTarget);
   }
+  /** Blocs jamais dessinés qu'on peut faire dans une image (un dézoom sur un étage tout exploré en découvre des dizaines). */
+  private newChunkBudget = NEW_CHUNK_BUDGET;
 
   private drawScene(game: Game, progress: number, dt: number, ghosts: readonly Actor[], aimRange: number | null, aimTarget: Actor | null): void {
     const { ctx, tile } = this;
@@ -2667,7 +2681,9 @@ export class Renderer {
       if (p.hidden || !game.isExplored(p.x, p.y)) continue;
       const smooth = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha = game.isVisible(p.x, p.y) ? 1 : 0.45;
+      // Hors de vue, à peine (Thomas, 2026-12-02 : « les toiles de mycélium se voient trop dans le brouillard »).
+      const seenNow = game.isVisible(p.x, p.y);
+      ctx.globalAlpha = seenNow ? 1 : 0.22;
       // Calé sur les mêmes pixels entiers que la case (sinon le piège « gigote » d'un pixel en glissant, comme les cases avant).
       // Pièges v3 (planche art/pieges_v3.png) : la dalle trahit le piège ; il se montre « déclenché » un instant quand il
       // part (la fosse reste effondrée) ; le gaz bouillonne sous sa grille (3 images).
@@ -2712,7 +2728,7 @@ export class Renderer {
       ctx.drawImage(this.sprite(art.rows, art.palette), rx, ry, this.snap(rx + w * u) - rx, this.snap(ry + h * u) - ry);
       // Pièges de la section 2 (Thomas, 2026-11-18 : « plus visibles, pulsants, globuleux » ; choix « A + un peu de B ») :
       // un BULBE de mycélium violacé qui gonfle et dégonfle au milieu de la dalle, et quelques SPORES lumineuses au-dessus.
-      if ((kind === "snare" || kind === "hooks" || kind === "spores") && !flash) this.drawTrapBulb(p.x, p.y, ox, oy, kind);
+      if ((kind === "snare" || kind === "hooks" || kind === "spores") && !flash && seenNow) this.drawTrapBulb(p.x, p.y, ox, oy, kind);
       // Lame pendule (section 3) : une lame en croissant qui se balance au-dessus de la rainure ; elle passe un tour sur
       // deux : en bas (rouge, elle frappe) ou remontée (pâle, on passe).
       if (kind === "pendulum") this.drawPendulum(p.x, p.y, ox, oy, game.bladeDown(), game.map.isWalkable(p.x - 1, p.y) && game.map.isWalkable(p.x + 1, p.y));
@@ -3597,6 +3613,9 @@ export class Renderer {
       ctx.drawImage(entry!.canvas, this.snap(ox + cx * CHUNK * tile), this.snap(oy + cy * CHUNK * tile), size, size);
       return;
     }
+    // Un bloc jamais fait : quelques-uns par image seulement, les autres attendent l'image suivante.
+    if (!entry && this.newChunkBudget <= 0) return;
+    if (!entry) this.newChunkBudget--;
     if (!entry || entry.key !== px || entry.sig !== sig || !entry.complete) {
       if (stale) this.chunkBudget--;
       const canvas = entry?.canvas ?? document.createElement("canvas");

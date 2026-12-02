@@ -630,6 +630,10 @@ export function guaranteedLoot(runSeed: number, depth: number): { item: ItemId; 
   const travel = bag.int(11, 13);
   if (depth === leather) out.push({ item: "sac_cuir", count: 1 });
   if (depth === travel) out.push({ item: "sac_voyage", count: 1 });
+  // QUELQUES FLÈCHES D'OBSIDIENNE EN SECTION 2, à coup sûr (Thomas, 2026-12-02) : un lot de 5 sur un des étages 7 à 9
+  // (tiré à part).
+  const obsi = new Rng(runSeed ^ 0x0b51d1a);
+  if (depth === obsi.int(7, 9)) out.push({ item: "fleche_obsidienne", count: 5 });
   return out;
 }
 

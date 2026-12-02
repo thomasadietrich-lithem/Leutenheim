@@ -167,8 +167,8 @@ export const RULES = {
   colossusSweep: 2,
   /** Niche secrète : chance que l'alcôve s'ouvre sur un passage menant à une petite salle au coffre. */
   nichePassageChance: 0.33,
-  /** Bibelots (artefacts) qui peuvent sortir dans une partie, au plus (butin, coffres, caches, Colporteur). */
-  artifactsPerRun: 2,
+  /** Bibelots (artefacts) qui peuvent sortir dans une partie, au plus (butin, coffres, caches, Colporteur ; ceux des PNJ comptent). 2 → 1 (Thomas, 2026-12-02). */
+  artifactsPerRun: 1,
   /** Salles spéciales : ce que coûte un vœu, la bénédiction de l'autel (tours), le jet de discrétion du festin. */
   wellCost: 10,
   altarBlessTurns: 40,

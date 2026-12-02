@@ -65,6 +65,7 @@ import { ALAMBIC } from "./sprites/alambic";
 import { NEIGE } from "./sprites/neige";
 import { CULTE } from "./sprites/culte";
 import { AFFICHES as AFFICHE_ART } from "./sprites/affiches";
+import { ARENE } from "./sprites/arene";
 import { TOMBE } from "./sprites/tombe";
 import { SPECIALES } from "./sprites/speciales";
 import { NUIT } from "./sprites/nuit";
@@ -119,7 +120,7 @@ import { CARILLON, CARILLON_PALETTE } from "./sprites/carillon";
 /** Pincement : la taille des cases est prise quand les doigts ne bougent plus depuis ce temps (ms). */
 const ZOOM_SETTLE_MS = 180;
 /** Cases redessinées au plus par image après un changement de taille (zoom) : le reste suit aux images suivantes. */
-const CELL_BUDGET = 60;
+const CELL_BUDGET = 32;
 
 /** Nombre de cases visibles en largeur (écran portrait) : valeur de départ et limites du zoom. */
 const COLUMNS = 11;
@@ -258,6 +259,15 @@ const SHADOW_PALETTE: Record<string, string> = { X: "#0a0612", o: "#4a2e66" };
 const CHUNK = 8;
 /** Blocs refaits au plus par image juste après un zoom. */
 const CHUNK_BUDGET = 4;
+/** Une case vide, posée en attendant d'être peinte. */
+let blank: HTMLCanvasElement | null = null;
+function blankCell(): HTMLCanvasElement {
+  if (!blank) {
+    blank = document.createElement("canvas");
+    blank.width = blank.height = 1;
+  }
+  return blank;
+}
 const NEW_CHUNK_BUDGET = 3;
 
 /** Dessine l'état du jeu sur le Canvas. */
@@ -2404,7 +2414,7 @@ export class Renderer {
     // calés sur les pixels ; une fois le geste fini, ils sont refaits peu à peu.
     this.tile = this.snapTile();
     if (!settled) {
-      this.cellBudget = 0;
+      this.cellBudget = 16;
       this.chunkBudget = 0;
       this.newChunkBudget = 1;
     }
@@ -3561,9 +3571,11 @@ export class Renderer {
     const index = game.map.index(x, y);
     const stamp = game.map.changed[index];
     let entry = this.cellCache.get(index);
+    // Une case jamais peinte compte aussi dans le budget (2026-12-02 : un dézoom sur un étage tout exploré en peignait
+    // des centaines d'un coup) : au-delà, elle attend l'image suivante (son bloc sera refait).
     const resizedOnly = !!entry && entry.stamp === stamp && entry.key !== key;
-    if (resizedOnly && this.cellBudget <= 0) return { canvas: entry!.canvas, final: false };
-    if (resizedOnly) this.cellBudget--;
+    if ((resizedOnly || !entry) && this.cellBudget <= 0) return { canvas: entry?.canvas ?? blankCell(), final: false };
+    if (resizedOnly || !entry) this.cellBudget--;
     if (!entry || entry.key !== key || entry.stamp !== stamp) {
       const canvas = entry?.canvas ?? document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(rw * dpr));
@@ -3940,7 +3952,7 @@ export class Renderer {
       // La marmite de Boletus bouillonne (2 images).
       const potName = !NUIT[f.kind] && NUIT[`${f.kind}0`] ? `${f.kind}${visible ? Math.floor(this.time / 320 + f.x) % 2 : 0}` : null;
       const name = potName ?? snowName ?? alembicName ?? zoneName ?? plateName ?? bathName ?? (f.kind === "statue" && f.hinted ? "statueCracked" : f.kind === "basket" ? `basket${Math.min(3, apples)}` : f.kind === "bell" ? (swing ? `bell${swing}` : "bell") : animated ? `${f.kind}${visible ? (frame + f.x) % 3 : 0}` : f.kind);
-      const art0 = (f.kind === "sealedStairs" ? sealedStairsArt(game) : f.kind === "souche" ? { rows: CARILLON.souche, palette: CARILLON_PALETTE } : undefined) ?? DORTOIR[name] ?? TRAINARDS[name] ?? SALLES[name] ?? CLOCHE[name] ?? STATUES[name] ?? BAIN[name] ?? ASSIETTE[name] ?? ZONES[name] ?? SECRET[name] ?? CHAMPI[name] ?? CHAMPI_SALLES[name] ?? ALAMBIC[name] ?? NEIGE[name] ?? CULTE[name] ?? AFFICHE_ART[name] ?? TOMBE[name] ?? SPECIALES[name] ?? NUIT[name] ?? EXPO[name] ?? CONCERT[name] ?? TRAINARDS2[name] ?? VESSES[name] ?? OSSUAIRE[name] ?? CHAPELLE[name] ?? PRETRESSE[name] ?? MUSEE[name] ?? ENIGME[name] ?? (isFlat(f.kind) ? undefined : FERME[name]);
+      const art0 = (f.kind === "sealedStairs" ? sealedStairsArt(game) : f.kind === "souche" ? { rows: CARILLON.souche, palette: CARILLON_PALETTE } : undefined) ?? DORTOIR[name] ?? TRAINARDS[name] ?? SALLES[name] ?? CLOCHE[name] ?? STATUES[name] ?? BAIN[name] ?? ASSIETTE[name] ?? ZONES[name] ?? SECRET[name] ?? CHAMPI[name] ?? CHAMPI_SALLES[name] ?? ALAMBIC[name] ?? NEIGE[name] ?? CULTE[name] ?? AFFICHE_ART[name] ?? (name.startsWith("affiche") ? ARENE[name] : undefined) ?? TOMBE[name] ?? SPECIALES[name] ?? NUIT[name] ?? EXPO[name] ?? CONCERT[name] ?? TRAINARDS2[name] ?? VESSES[name] ?? OSSUAIRE[name] ?? CHAPELLE[name] ?? PRETRESSE[name] ?? MUSEE[name] ?? ENIGME[name] ?? (isFlat(f.kind) ? undefined : FERME[name]);
       // Le canard volé (Thomas, 2026-11-18) : la baignoire sans lui (mousse à sa place).
       const art = art0 && f.kind === "tub" && game.bath()?.duckTaken ? { rows: art0.rows, palette: { ...art0.palette, d: "#e8ecf4", g: "#e8ecf4" } } : art0;
       if (!art) continue;

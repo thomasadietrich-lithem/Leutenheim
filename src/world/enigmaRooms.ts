@@ -426,6 +426,13 @@ export function placeEnigma(floor: Floor, furniture: Furniture[], rng: Rng, kind
         if (!plate) return restore();
         put(plate.x, plate.y, "dalleGeant");
         enigma.plate = plate;
+        // Une herse de géant, deux cases de large : la case de mur voisine s'ouvre aussi.
+        const side = [1, -1].map((a) => at(e, a, 0)).find((w, i) => inside(r, at(e, i === 0 ? 1 : -1, 1)) && map.get(w.x, w.y) === Tile.Wall && !furniture.some((f) => f.x === w.x && f.y === w.y));
+        if (side) {
+          map.set(side.x, side.y, Tile.Floor);
+          put(side.x, side.y, "herse");
+          enigma.gate2 = side;
+        }
       } else {
         // Deux gardiens au bout de deux rangées parallèles au mur (à 1 et 3 cases de lui), chacun d'un côté : leur
         // regard barre la salle.

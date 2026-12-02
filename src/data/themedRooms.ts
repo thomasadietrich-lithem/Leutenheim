@@ -212,6 +212,11 @@ export const FURNITURE_KINDS: Record<string, { blocks: boolean; w: number; h: nu
   soil2: { blocks: true, w: 1, h: 1, burns: false, flat: true },
   fenceH: { blocks: true, w: 1, h: 1, burns: true },
   fenceV: { blocks: true, w: 1, h: 1, burns: true },
+  // Arène de Fifrelin (Thomas, 2026-12-02) : deux affiches de Kobold au mur, de la paille dans l'enclos.
+  afficheKoboldRouge: { blocks: false, w: 1, h: 1, burns: true, wall: true },
+  afficheKoboldNoire: { blocks: false, w: 1, h: 1, burns: true, wall: true },
+  paille0: { blocks: false, w: 1, h: 1, burns: true, flat: true },
+  paille1: { blocks: false, w: 1, h: 1, burns: true, flat: true },
   fencePost: { blocks: true, w: 1, h: 1, burns: true },
   fenceCornerL: { blocks: true, w: 1, h: 1, burns: true },
   fenceCornerR: { blocks: true, w: 1, h: 1, burns: true },

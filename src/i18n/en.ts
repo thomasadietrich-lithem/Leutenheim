@@ -2865,4 +2865,6 @@ export const EN: Record<string, string> = {
   "« C'était un la. C'était. » (-1 PV)": "“That was an A. Was.” (-1 HP)",
   "(Une note pure monte dans la salle. Vos blessures se détendent.)": "(A pure note rises through the hall. Your wounds ease.)",
   "« Ah ! Voilà un la. » (+5 PV)": "“Ah! Now that is an A.” (+5 HP)",
+  "Effondré": "Collapsed",
+  "L'escalier s'est effondré derrière vous. Pas de retour en arrière.": "The stairs collapsed behind you. There is no way back.",
 };

@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-02T13:32:59.151Z",
+ "commit": "3cc9de4",
+ "note": "Cases jamais peintes comptées dans le budget par image (dézoom d'un étage exploré) ; arène fermée, paille, affiches",
+ "logic": {
+  "tickMs": 2.59,
+  "lightMs": 0.98,
+  "visionMs": 0.35
+ },
+ "scenes": {
+  "immobile": {
+   "n": 73,
+   "avg": 33.1,
+   "p95": 50,
+   "max": 50,
+   "fps": 30,
+   "js": 14
+  },
+  "marche": {
+   "n": 160,
+   "avg": 31.1,
+   "p95": 50.1,
+   "max": 83.4,
+   "fps": 32,
+   "js": 13
+  },
+  "retour": {
+   "n": 159,
+   "avg": 31.2,
+   "p95": 50,
+   "max": 83.2,
+   "fps": 32,
+   "js": 8
+  },
+  "zoom": {
+   "n": 105,
+   "avg": 24.8,
+   "p95": 33.4,
+   "max": 66.7,
+   "fps": 40,
+   "js": 23
+  },
+  "combat": {
+   "n": 158,
+   "avg": 26.6,
+   "p95": 33.5,
+   "max": 166.7,
+   "fps": 38,
+   "js": 38
+  },
+  "donjon": {
+   "n": 229,
+   "avg": 21.8,
+   "p95": 33.4,
+   "max": 116.6,
+   "fps": 46,
+   "js": 20
+  }
+ },
+ "errors": []
+}

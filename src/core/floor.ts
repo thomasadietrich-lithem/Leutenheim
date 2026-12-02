@@ -35,6 +35,8 @@ export interface Enigma {
   chest: Point;
   /** Balance et gardiens : la herse ; balance : la grande dalle (case en haut à gauche, 2 × 2). */
   gate?: Point;
+  /** Épreuve du géant : la herse fait deux cases de large (Thomas, 2026-12-02 : « double la taille de la herse »). */
+  gate2?: Point;
   plate?: Point;
   /** Gardiens : le regard de chaque statue (cases), la herse tombée. */
   gazes?: Point[][];

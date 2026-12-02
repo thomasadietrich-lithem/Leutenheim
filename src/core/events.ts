@@ -81,6 +81,8 @@ export type GameEvent =
   | { type: "carillon"; what: "wake" | "warn" | "ring" | "false" | "clapper" | "sprout" | "ink" | "inkMark" | "cower" | "repair" | "repaired" | "echo" | "knell" | "slump" | "stumpCrack" | "stumpBreak"; actor: Actor; hit?: Actor[]; cells?: { x: number; y: number }[]; kind?: "zone" | "drip" }
   /** L'escalier de la nichée est scellé : la Tisseuse vit encore. */
   | { type: "sealed" }
+  /** Escalier montant au-delà d'un étage de boss atteint : pas de retour (Thomas, 2026-12-02). */
+  | { type: "noWayBack" }
   /** Un jet de dialogue avec un PNJ de quête (d20 + caractéristique). */
   | { type: "npcRoll"; stat: string; d20: number; bonus: number; total: number; success: boolean }
   /** Le Kobold qui compte derrière sa porte : il compte (`count`), met le doigt dans l'œil (`poke`), ou il est attrapé (`caught`). */

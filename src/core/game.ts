@@ -2346,6 +2346,17 @@ export class Game {
     return inRoom({ x, y: y - 1 }) && !inRoom({ x, y: y + 1 });
   }
 
+  /**
+   * PAS DE RETOUR (Thomas, 2026-12-02 : « une fois qu'on atteint un niveau de boss, on ne doit pas pouvoir remonter ») :
+   * l'escalier montant ne mène jamais au-dessus du dernier étage de boss atteint (de l'étage 6, on remonte au 5 ; du 5,
+   * plus au 4). Pas dans la salle d'essai ni en partie d'essai.
+   */
+  noWayBack(): boolean {
+    if (this.sandbox || this.testRun) return false;
+    const lock = Math.max(0, ...(RULES.bossDepths as readonly number[]).filter((d) => d <= this.deepest));
+    return lock > 0 && this.depth - 1 < lock;
+  }
+
   isBossDepth(depth: number): boolean {
     return this.sandbox ? depth === 2 : (RULES.bossDepths as readonly number[]).includes(depth);
   }
@@ -3452,6 +3463,11 @@ export class Game {
         if (on) {
           gate.kind = "herseUp";
           this.map.set(gate.x, gate.y, Tile.Floor);
+          const gate2 = e.gate2 ? this.furnitureAt(e.gate2.x, e.gate2.y) : null;
+          if (gate2) {
+            gate2.kind = "herseUp";
+            this.map.set(gate2.x, gate2.y, Tile.Floor);
+          }
           this.events.push({ type: "enigma", what: "plate", x: e.plate.x, y: e.plate.y });
           this.events.push({ type: "enigma", what: "gate", x: gate.x, y: gate.y });
         }
@@ -5787,6 +5803,7 @@ export class Game {
     }
     this.events.push({ type: "torchThrown", fromX: this.hero.x, fromY: this.hero.y, x: order.x, y: order.y, doused });
     for (const m of this.monsters) if (m.x === order.x && m.y === order.y) { m.alerted = true; m.asleep = false; }
+    if (!doused) this.scorch(order);
     if (!doused) this.igniteFurniture();
   }
 
@@ -5961,6 +5978,7 @@ export class Game {
     }
     this.events.push({ type: "potionThrown", item: item.defId, potion, fromX: this.hero.x, fromY: this.hero.y, x: order.x, y: order.y, cells });
     this.events.push({ type: "fire", fromX: this.hero.x, fromY: this.hero.y, x: order.x, y: order.y, cells });
+    if (this.map.get(order.x, order.y) !== Tile.Water) this.scorch(order);
     // Les monstres touchés par l'éclaboussure se réveillent.
     for (const m of this.monsters) if (cells.some((c) => c.x === m.x && c.y === m.y)) { m.alerted = true; m.asleep = false; }
     // Les meubles tout près prennent feu tout de suite.
@@ -6078,6 +6096,31 @@ export class Game {
   /** Flammes à venir (feu qui s'étend case par case) : où, et à quel tour. */
   private pendingFires: { x: number; y: number; at: number }[] = [];
 
+  /** Brûlés à l'impact ce tour-ci : les flammes ne les mordent pas une seconde fois avant le tour suivant. */
+  private scorched = new Set<Actor>();
+
+  /**
+   * L'IMPACT N'ATTEND PAS (Thomas, 2026-12-02 : « si je lance une torche, je n'allume pas l'ennemi » ; « l'impact ne doit
+   * pas prendre un tour ») : celui qui se tient sur la case touchée prend feu tout de suite, au moment du lancer. Avant,
+   * il n'était brûlé qu'en fin de tour, s'il était encore dans les flammes : réveillé, il en sortait d'abord.
+   */
+  private scorch(at: Point): void {
+    for (const a of [...this.monsters, this.hero]) {
+      if (!occupies(a, at.x, at.y) || this.over) continue;
+      a.burning = RULES.burnAfter;
+      const damage = rollDice(this.rng, RULES.fireDamage) * (a.boss || this.fireWeak(a) ? RULES.bossFireFactor : 1);
+      this.events.push({ type: "burn", actor: a, damage });
+      this.scorched.add(a);
+      if (a === this.hero) this.hurtHero(damage, "les flammes");
+      else {
+        a.hp -= damage;
+        a.alerted = true;
+        a.asleep = false;
+        this.removeIfDead(a);
+      }
+    }
+  }
+
   private burn(): void {
     // Le feu gagne les cases prévues, tour après tour.
     if (this.pendingFires.length > 0) {
@@ -6096,7 +6139,7 @@ export class Game {
     this.fires = this.fires.filter((f) => this.map.get(f.x, f.y) !== Tile.Water);
     // Ceux qui ont quitté les flammes brûlent encore un peu (les flammes les suivent).
     for (const a of [this.hero, ...this.monsters]) {
-      if (!a.burning || this.over || cellsOf(a).some((c) => this.isBurning(c.x, c.y))) continue;
+      if (!a.burning || this.over || this.scorched.has(a) || cellsOf(a).some((c) => this.isBurning(c.x, c.y))) continue;
       // Dans une flaque, on s'éteint : « Pschh ! ».
       if (cellsOf(a).some((c) => this.map.get(c.x, c.y) === Tile.Water)) {
         a.burning = 0;
@@ -6120,6 +6163,7 @@ export class Game {
     for (const f of this.fires) {
       for (const a of [this.hero, ...this.monsters]) {
         if (!occupies(a, f.x, f.y) || this.over || !this.monsters.concat(this.hero).includes(a)) continue;
+        if (this.scorched.has(a)) continue;
         // Un grand monstre sur plusieurs cases en feu ne brûle qu'une fois par tour.
         if (a.boss && burnedBoss) continue;
         if (a.boss) burnedBoss = true;
@@ -6332,7 +6376,8 @@ export class Game {
       // « on doit pouvoir monter et descendre au clic ») ; sinon passer un tour.
       if (this.pickUp()) return true;
       const here = this.map.get(x, y);
-      const stairs = here === Tile.StairsDown ? "down" : here === Tile.StairsUp && this.depth > 1 ? "up" : null;
+      const stairs = here === Tile.StairsDown ? "down" : here === Tile.StairsUp && this.depth > 1 && !this.noWayBack() ? "up" : null;
+      if (here === Tile.StairsUp && this.depth > 1 && this.noWayBack()) this.events.push({ type: "noWayBack" });
       if (stairs) {
         this.path = [];
         this.pendingStairs = stairs;
@@ -6764,7 +6809,9 @@ export class Game {
     trackUniques(this.uniques);
     const hpBefore = this.hero.hp;
     const eventsBefore = this.events.length;
+    this.scorched.clear();
     const played = this.playTick();
+    this.scorched.clear();
     // Trajet repris (Thomas, 2026-11-16 : « jusqu'à la prochaine interruption, pas coûte que coûte ») : il s'arrête dès
     // que le héros est blessé, qu'un monstre le remarque, ou qu'un monstre éveillé en vue arrive à 3 cases.
     if (this.wary && this.path.length > 0) {
@@ -6962,7 +7009,8 @@ export class Game {
         if (this.hidden && !this.hasCover(this.hero)) this.reveal();
         // Marcher sur un escalier, c'est le prendre (à la fin du pas). Y arriver par l'autre étage ne compte pas.
         const here = this.map.get(next.x, next.y);
-        this.pendingStairs = here === Tile.StairsDown ? "down" : here === Tile.StairsUp ? "up" : null;
+        this.pendingStairs = here === Tile.StairsDown ? "down" : here === Tile.StairsUp && !this.noWayBack() ? "up" : null;
+        if (here === Tile.StairsUp && this.noWayBack()) this.events.push({ type: "noWayBack" });
         // Passer une porte pour se mettre à l'abri (y entrer ou en ressortir) ne laisse pas le temps de frapper.
         const throughDoor = this.map.isDoor(next.x, next.y) || this.map.isDoor(left.x, left.y);
         if (throughDoor) {
@@ -10262,11 +10310,9 @@ export class Game {
     g.bout = { bet, payout, over: bet === null, rigged };
     const spots: Point[] = [];
     // Dans la petite arène : un de chaque côté.
-    if (g.ring && bet !== "duel") {
+    // (L'enclos est fermé : le duel et la bagarre du tricheur se font devant, dans la salle.)
+    if (g.ring && (bet === "champ" || bet === "small")) {
       for (const p of [{ x: g.ring.x, y: g.ring.y + 1 }, { x: g.ring.x + 2, y: g.ring.y + 1 }]) if (!this.actorAt(p.x, p.y)) spots.push(p);
-    } else if (g.ring) {
-      const p = { x: g.ring.x + 1, y: g.ring.y };
-      if (!this.actorAt(p.x, p.y)) spots.push(p);
     }
     for (let r = 2; r <= 4 && spots.length < 2; r++)
       for (let dy = -r; dy <= r && spots.length < 2; dy++)
@@ -10311,8 +10357,11 @@ export class Game {
    * Rien n'est coupé : on vérifie que tout le reste de l'étage reste atteignable. Sans place, pas d'arène.
    */
   private placeArena(state: FloorState, g: GluckSpot): void {
+    // 2026-12-02 (Thomas : « l'arène n'est pas complètement fermée ; les mobs sont coincés autour de l'arène par le
+    // PNJ ») : la clôture fait le tour complet ; on garde une case libre tout autour, et une rangée libre sous
+    // Fifrelin, qui ne bouche plus aucun passage. Dedans, de la paille ; au mur du fond, deux affiches de Kobold.
     const room = state.rooms.find((r) => g.x >= r.x && g.x < r.x + r.w && g.y >= r.y && g.y < r.y + r.h);
-    if (!room || room.w < 7 || room.h < 7) return;
+    if (!room || room.w < 7 || room.h < 8) return;
     const map = state.map;
     const taken = (x: number, y: number) =>
       map.get(x, y) !== Tile.Floor ||
@@ -10325,31 +10374,50 @@ export class Game {
       ([state.gluck, state.soeur, state.krik, state.grum, state.morillon, state.vernis, state.maestro, state.plumeau, state.clavicule, state.osselet, state.fossoyeur, state.bandelette, state.boletus, state.merchant].some((p) => p && p.x === x && p.y === y));
     const before = reachable(map, state.start);
     const spots: Point[] = [];
-    for (let ry = room.y + 1; ry + 5 <= room.y + room.h - 1; ry++) for (let rx = room.x + 1; rx + 4 <= room.x + room.w - 2; rx++) spots.push({ x: rx, y: ry });
+    for (let ry = room.y + 1; ry + 6 <= room.y + room.h - 1; ry++) for (let rx = room.x + 1; rx + 5 <= room.x + room.w - 1; rx++) spots.push({ x: rx, y: ry });
     // Au plus près du centre de la salle.
     const cx = room.x + room.w / 2 - 2.5;
     const cy = room.y + room.h / 2 - 3;
     spots.sort((a, b) => Math.abs(a.x - cx) + Math.abs(a.y - cy) - (Math.abs(b.x - cx) + Math.abs(b.y - cy)));
     for (const { x: rx, y: ry } of spots) {
       let ok = true;
-      for (let y = ry; ok && y <= ry + 5; y++) for (let x = rx; ok && x <= rx + 4; x++) if (taken(x, y) && !(x === g.x && y === g.y)) ok = false;
+      for (let y = ry - 1; ok && y <= ry + 6; y++) for (let x = rx - 1; ok && x <= rx + 5; x++) if (taken(x, y) && !(x === g.x && y === g.y)) ok = false;
       if (!ok) continue;
       const fence: Furniture[] = [];
       for (let x = rx; x <= rx + 4; x++) {
         fence.push({ x, y: ry, kind: x === rx || x === rx + 4 ? "fencePost" : "fenceH" });
-        if (x !== rx + 2) fence.push({ x, y: ry + 4, kind: x === rx ? "fenceCornerL" : x === rx + 4 ? "fenceCornerR" : "fenceH" });
+        fence.push({ x, y: ry + 4, kind: x === rx ? "fenceCornerL" : x === rx + 4 ? "fenceCornerR" : "fenceH" });
       }
       for (let y = ry + 1; y <= ry + 3; y++) fence.push({ x: rx, y, kind: "fenceV" }, { x: rx + 4, y, kind: "fenceV" });
+      const keeper = { x: rx + 2, y: ry + 5 };
       for (const f of fence) map.set(f.x, f.y, Tile.Furniture);
-      if (reachable(map, state.start) !== before - fence.length) {
+      map.set(keeper.x, keeper.y, Tile.Furniture);
+      const inside = 9;
+      const fine = reachable(map, state.start) === before - fence.length - 1 - inside;
+      map.set(keeper.x, keeper.y, Tile.Floor);
+      if (!fine) {
         for (const f of fence) map.set(f.x, f.y, Tile.Floor);
         continue;
       }
       state.furniture.push(...fence);
       g.ring = { x: rx + 1, y: ry + 1, w: 3, h: 3 };
-      // Fifrelin, à côté de l'ouverture (dehors).
-      g.x = rx + 3;
-      g.y = ry + 5;
+      for (let y = ry + 1; y <= ry + 3; y++) for (let x = rx + 1; x <= rx + 3; x++) state.furniture.push({ x, y, kind: (x + y) % 2 ? "paille1" : "paille0" });
+      // Fifrelin, devant l'enclos.
+      g.x = keeper.x;
+      g.y = keeper.y;
+      // Les deux affiches, au mur du haut de la salle, au plus près de l'enclos.
+      const wall = room.y - 1;
+      const posts: number[] = [];
+      for (let x = room.x; x < room.x + room.w; x++) {
+        if (map.get(x, wall) !== Tile.Wall || map.get(x, wall + 1) !== Tile.Floor) continue;
+        if (state.furniture.some((f) => f.x === x && f.y === wall)) continue;
+        posts.push(x);
+      }
+      posts.sort((a, b) => Math.abs(a - (rx + 2)) - Math.abs(b - (rx + 2)));
+      const chosen: number[] = [];
+      for (const x of posts) if (chosen.length < 2 && chosen.every((c) => Math.abs(c - x) >= 2)) chosen.push(x);
+      chosen.sort((a, b) => a - b);
+      chosen.forEach((x, i) => state.furniture.push({ x, y: wall, kind: i === 0 ? "afficheKoboldRouge" : "afficheKoboldNoire" }));
       return;
     }
   }
@@ -11467,7 +11535,8 @@ export class Game {
       let seen = true;
       for (let y = r.y; y < r.y + r.h; y++)
         for (let x = r.x; x < r.x + r.w; x++) {
-          if (this.map.get(x, y) === Tile.Chest) chest = true;
+          // Pas le coffre d'une salle à épreuve (Thomas, 2026-12-02 : la quête de la Sœur faisait briller l'épreuve du géant).
+          if (this.map.get(x, y) === Tile.Chest && !this.enigmas().some((e) => e.chest.x === x && e.chest.y === y)) chest = true;
           if (!this.explored[this.map.index(x, y)]) seen = false;
         }
       return chest && !seen;
@@ -13611,6 +13680,7 @@ export class Game {
     if (this.over || !direction) return false;
     const target = this.depth + (direction === "down" ? 1 : -1);
     if (target < 1) return false;
+    if (direction === "up" && this.noWayBack()) return false;
     const healed = 0;
     // Fin de la démo : l'escalier du dernier étage (15 depuis le 2026-11-21, « ouvre le 10 ») termine la partie.
     if (direction === "down" && !this.sandbox && this.depth >= this.lastDepth()) {

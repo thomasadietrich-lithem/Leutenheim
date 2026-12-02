@@ -1,5 +1,6 @@
 import { EXPO } from "./sprites/expo";
 import { ENIGME } from "./sprites/enigme";
+import { ARENE } from "./sprites/arene";
 import { TRAINARDS2 } from "./sprites/trainards2";
 import { Game } from "../core/game";
 import { FERME } from "./sprites/ferme";
@@ -194,7 +195,7 @@ export class TilePainter {
       if (isFlat(f.kind) && !f.kind.startsWith("rug") && !OSS_FLAT.has(f.kind) && f.kind !== "dalleGeant") {
         // Une case : toile d'araignée, rigole, évacuation, morceau de tapis de velours.
         if (f.x !== x || f.y !== y) continue;
-        const web = TRAINARDS[f.kind] ?? SALLES[f.kind] ?? ATELIERS[f.kind] ?? BOSS[f.kind] ?? FERME[f.kind] ?? SECRET[f.kind] ?? CHAMPI_SALLES[f.kind] ?? TRAINARDS2[f.kind] ?? ENIGME[f.kind];
+        const web = TRAINARDS[f.kind] ?? SALLES[f.kind] ?? ATELIERS[f.kind] ?? BOSS[f.kind] ?? FERME[f.kind] ?? SECRET[f.kind] ?? CHAMPI_SALLES[f.kind] ?? TRAINARDS2[f.kind] ?? ENIGME[f.kind] ?? ARENE[f.kind];
         if (!web) continue;
         const smooth = ctx.imageSmoothingEnabled;
         ctx.imageSmoothingEnabled = false;

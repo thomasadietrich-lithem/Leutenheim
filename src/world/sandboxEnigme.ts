@@ -128,11 +128,15 @@ export function buildSandboxEnigme(): SandboxFloor {
     const gate = { x: 65, y: 12 };
     map.set(gate.x, gate.y, Tile.Floor);
     put(gate.x, gate.y, "herse");
+    // Herse de géant : deux cases (Thomas, 2026-12-02).
+    const gate2 = { x: 64, y: 12 };
+    map.set(gate2.x, gate2.y, Tile.Floor);
+    put(gate2.x, gate2.y, "herse");
     const plate = { x: 64, y: 15 };
     put(plate.x, plate.y, "dalleGeant");
     const c = { x: 62, y: 13 };
     chest(c);
-    enigmas.push({ kind: "balance", room: { x: 61, y: 10, w: 9, h: 8 }, key: { x: 65, y: 10 }, keyShown: true, chest: c, gate, plate });
+    enigmas.push({ kind: "balance", room: { x: 61, y: 10, w: 9, h: 8 }, key: { x: 65, y: 10 }, keyShown: true, chest: c, gate, gate2, plate });
   }
 
   // ---------- 6. Salle des gardiens (deux statues regardent deux rangées ; la herse tombe si l'on est vu) ----------

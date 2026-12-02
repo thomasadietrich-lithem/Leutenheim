@@ -7882,3 +7882,31 @@ test("Retours du 2026-12-02 : pas de piège près d'une salle à épreuve, des f
   }
   assert.ok(drops >= 8 && drops <= 40, `objets tombés : ${drops} sur 200`);
 });
+
+test("Retours du 2026-12-02 après-midi : la torche allume le monstre à l'impact, pas de retour au-dessus d'un étage de boss", () => {
+  // La torche lancée sur un monstre : il prend feu tout de suite, même s'il sort des flammes à son tour.
+  const game = new Game(7);
+  game.monsters.splice(0);
+  game.inventory.add("torche", 1);
+  const uid = bagUid(game, "torche");
+  let target: { x: number; y: number } | null = null;
+  for (let dy = -3; dy <= 3 && !target; dy++) for (let dx = -3; dx <= 3 && !target; dx++) if (Math.abs(dx) + Math.abs(dy) >= 2 && game.throwRefusal(uid, game.hero.x + dx, game.hero.y + dy) === null && game.map.get(game.hero.x + dx, game.hero.y + dy) === Tile.Floor) target = { x: game.hero.x + dx, y: game.hero.y + dy };
+  assert.ok(target);
+  const m = (game as unknown as { newMonster(d: unknown, x: number, y: number, a: boolean): { hp: number; maxHp: number; burning?: number } }).newMonster(MONSTERS.schrat, target.x, target.y, false);
+  m.hp = m.maxHp = 50;
+  game.monsters.push(m as never);
+  assert.ok(game.throwPotion(uid, target.x, target.y));
+  game.tick();
+  assert.ok((m.burning ?? 0) > 0, "le monstre brûle");
+  assert.ok(m.hp < 50, "et il a déjà perdu des PV");
+  // Pas de retour : de l'étage 5 (boss), l'escalier montant ne mène plus au 4 ; de l'étage 6, on remonte au 5.
+  const run = new Game(11);
+  run.deepest = 5;
+  (run as unknown as { depth: number }).depth = 5;
+  assert.ok(run.noWayBack());
+  (run as unknown as { depth: number }).depth = 6;
+  run.deepest = 6;
+  assert.ok(!run.noWayBack());
+  (run as unknown as { depth: number }).depth = 4;
+  assert.ok(run.noWayBack());
+});

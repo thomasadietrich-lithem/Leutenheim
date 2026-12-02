@@ -1267,6 +1267,10 @@ function reveal(e: GameEvent): void {
     renderer.addFloatingText(game.hero.x, game.hero.y, "Scellé", "#e2ded6");
     logLines.push(game.bossLayout()?.kind === "carillon" ? "Un rideau de mycélium scelle l'escalier. Derrière vous, quelque chose se balance…" : "Une toile épaisse scelle l'escalier. Vous entendez quelque chose derrière vous…");
     renderLog();
+  } else if (e.type === "noWayBack") {
+    renderer.addFloatingText(game.hero.x, game.hero.y, "Effondré", "#e2ded6");
+    logLines.push("L'escalier s'est effondré derrière vous. Pas de retour en arrière.");
+    renderLog();
   } else if (e.type === "demoEnd") {
     setTimeout(showDemoEnd, 300);
   } else if (e.type === "death") {

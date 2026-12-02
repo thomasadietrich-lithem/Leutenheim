@@ -1,0 +1,498 @@
+{
+ "date": "2026-12-02T11:28:25.234Z",
+ "commit": "57c3a83",
+ "runs": 150,
+ "race": "humain",
+ "note": "Lot du 02/12 : butin sur les monstres, 1 bibelot par partie, flèches d'obsidienne en section 2, pas de pièges près des salles à épreuve",
+ "levels": {
+  "debutant": {
+   "floor": 2.6,
+   "deathFloor1": 18,
+   "reach": {
+    "2": 81,
+    "3": 52,
+    "4": 17,
+    "5": 5
+   },
+   "boss": 0,
+   "dead": 97,
+   "heroLevel": 1.5,
+   "turns": 161.3,
+   "gold": 3.3,
+   "kills": 6.1,
+   "questsStarted": 0.5,
+   "questsDone": 0,
+   "questsFailed": 0.3,
+   "causes": {
+    "un Kobold": 92,
+    "un Kobold frondeur": 19,
+    "une Araignée": 25,
+    "une chute dans une fosse": 1,
+    "la Tisseuse": 7,
+    "le poison": 2
+   },
+   "blocked": 3,
+   "blockedRuns": [
+    {
+     "seed": 1212,
+     "end": "bloqué",
+     "floor": 2,
+     "turn": 90,
+     "hp": "10/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 2828,
+     "end": "bloqué",
+     "floor": 1,
+     "turn": 37,
+     "hp": "11/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 10706,
+     "end": "bloqué",
+     "floor": 2,
+     "turn": 54,
+     "hp": "8/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 14847,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 98,
+     "hp": "12/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    }
+   ]
+  },
+  "moyen": {
+   "floor": 3.3,
+   "deathFloor1": 14,
+   "reach": {
+    "2": 84,
+    "3": 72,
+    "4": 48,
+    "5": 27
+   },
+   "boss": 0,
+   "dead": 93,
+   "heroLevel": 2.6,
+   "turns": 586.9,
+   "gold": 27.1,
+   "kills": 14.8,
+   "questsStarted": 0.7,
+   "questsDone": 0.4,
+   "questsFailed": 0.1,
+   "causes": {
+    "la Tisseuse": 33,
+    "un Kobold": 57,
+    "une Araignée": 38,
+    "un Kobold frondeur": 11,
+    "le poison": 1
+   },
+   "blocked": 7,
+   "blockedRuns": [
+    {
+     "seed": 909,
+     "end": "bloqué",
+     "floor": 4,
+     "turn": 403,
+     "hp": "9/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 2828,
+     "end": "bloqué",
+     "floor": 1,
+     "turn": 47,
+     "hp": "11/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 3333,
+     "end": "bloqué",
+     "floor": 4,
+     "turn": 343,
+     "hp": "8/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 3434,
+     "end": "limite de tours",
+     "floor": 1,
+     "turn": 8000,
+     "hp": "10/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 4141,
+     "end": "limite de tours",
+     "floor": 4,
+     "turn": 8000,
+     "hp": "12/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 5252,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 241,
+     "hp": "10/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 8181,
+     "end": "limite de tours",
+     "floor": 1,
+     "turn": 8000,
+     "hp": "2/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 10706,
+     "end": "bloqué",
+     "floor": 2,
+     "turn": 159,
+     "hp": "12/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 11110,
+     "end": "limite de tours",
+     "floor": 2,
+     "turn": 8000,
+     "hp": "11/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 14847,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 184,
+     "hp": "8/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    }
+   ]
+  },
+  "maitrise": {
+   "floor": 4,
+   "deathFloor1": 8,
+   "reach": {
+    "2": 89,
+    "3": 78,
+    "4": 66,
+    "5": 55
+   },
+   "boss": 16,
+   "dead": 87,
+   "heroLevel": 4.3,
+   "turns": 1440.3,
+   "gold": 56.1,
+   "kills": 43.1,
+   "questsStarted": 1.1,
+   "questsDone": 0.7,
+   "questsFailed": 0.3,
+   "causes": {
+    "la Tisseuse": 44,
+    "une Araignée": 30,
+    "un Kobold": 26,
+    "un Kobold frondeur": 10,
+    "un Kobold envahi": 2,
+    "le poison": 10,
+    "un Sporelin": 7,
+    "un Kobold cueilleur": 1
+   },
+   "blocked": 13,
+   "blockedRuns": [
+    {
+     "seed": 909,
+     "end": "bloqué",
+     "floor": 4,
+     "turn": 610,
+     "hp": "12/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 1414,
+     "end": "bloqué",
+     "floor": 6,
+     "turn": 1274,
+     "hp": "13/20",
+     "cause": "monstre en vue qu'il n'attaque pas",
+     "detail": "Sporelin (7 cases, 8 PV)"
+    },
+    {
+     "seed": 1717,
+     "end": "bloqué",
+     "floor": 4,
+     "turn": 533,
+     "hp": "15/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 2525,
+     "end": "limite de tours",
+     "floor": 5,
+     "turn": 8000,
+     "hp": "16/20",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 2828,
+     "end": "bloqué",
+     "floor": 1,
+     "turn": 81,
+     "hp": "9/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 3131,
+     "end": "bloqué",
+     "floor": 1,
+     "turn": 417,
+     "hp": "10/12",
+     "cause": "combat qui n'avance pas",
+     "detail": "Kobold (3 cases, 7 PV)"
+    },
+    {
+     "seed": 3535,
+     "end": "bloqué",
+     "floor": 4,
+     "turn": 657,
+     "hp": "12/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 4141,
+     "end": "limite de tours",
+     "floor": 4,
+     "turn": 8000,
+     "hp": "12/20",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 4343,
+     "end": "bloqué",
+     "floor": 4,
+     "turn": 613,
+     "hp": "13/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 8181,
+     "end": "limite de tours",
+     "floor": 1,
+     "turn": 8000,
+     "hp": "10/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 8484,
+     "end": "limite de tours",
+     "floor": 1,
+     "turn": 8000,
+     "hp": "12/12",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 9898,
+     "end": "limite de tours",
+     "floor": 3,
+     "turn": 8000,
+     "hp": "11/12",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 9999,
+     "end": "bloqué",
+     "floor": 2,
+     "turn": 492,
+     "hp": "16/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 10403,
+     "end": "limite de tours",
+     "floor": 2,
+     "turn": 8000,
+     "hp": "13/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 10706,
+     "end": "bloqué",
+     "floor": 2,
+     "turn": 210,
+     "hp": "11/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 10908,
+     "end": "limite de tours",
+     "floor": 2,
+     "turn": 8000,
+     "hp": "9/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 11110,
+     "end": "limite de tours",
+     "floor": 2,
+     "turn": 8000,
+     "hp": "14/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 12221,
+     "end": "bloqué",
+     "floor": 6,
+     "turn": 1116,
+     "hp": "14/20",
+     "cause": "combat qui n'avance pas",
+     "detail": "Sporelin (2 cases, 8 PV)"
+    },
+    {
+     "seed": 12625,
+     "end": "bloqué",
+     "floor": 1,
+     "turn": 28,
+     "hp": "12/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 14847,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 418,
+     "hp": "10/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    }
+   ]
+  },
+  "expert": {
+   "floor": 8.5,
+   "deathFloor1": 4,
+   "reach": {
+    "2": 96,
+    "3": 96,
+    "4": 94,
+    "5": 94,
+    "6": 91,
+    "7": 75,
+    "8": 61,
+    "9": 41,
+    "10": 31,
+    "11": 27,
+    "12": 23,
+    "13": 11,
+    "14": 7,
+    "15": 3
+   },
+   "boss": 91,
+   "dead": 98,
+   "heroLevel": 8.8,
+   "turns": 2858.2,
+   "gold": 271,
+   "kills": 123.5,
+   "questsStarted": 1.7,
+   "questsDone": 1.3,
+   "questsFailed": 0.4,
+   "causes": {
+    "un Myconide": 31,
+    "un Sporelin": 12,
+    "le poison": 35,
+    "un Kobold cueilleur": 4,
+    "un Crâne lunaire": 24,
+    "un Squelette": 7,
+    "un Kobold envahi": 7,
+    "un Kobold": 7,
+    "la Tisseuse": 2,
+    "un Fidèle du Carillon": 3,
+    "un Rat d'ossuaire": 2,
+    "les flammes": 1,
+    "le crachat du Carillon": 1,
+    "une Araignée": 5,
+    "un Squelette archer": 1,
+    "la Grande Prêtresse": 1,
+    "un Gisant éveillé": 1,
+    "l'encre du Carillon": 2,
+    "une chute dans un caveau": 1
+   },
+   "blocked": 1,
+   "blockedRuns": [
+    {
+     "seed": 1414,
+     "end": "bloqué",
+     "floor": 11,
+     "turn": 6880,
+     "hp": "24/36",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": "",
+     "last": "attendre"
+    }
+   ],
+   "boss2": 28,
+   "boss3": 1,
+   "stuck": 1,
+   "armorClass": 17.7,
+   "searches": 43.7,
+   "chests": 7.7,
+   "doors": 6.5,
+   "bought": 3.3,
+   "sold": 6.6,
+   "potions": 8.5,
+   "pushes": 7.4,
+   "shots": 113.1,
+   "deathFloors": {
+    "1": 4,
+    "2": 0,
+    "3": 2,
+    "4": 0,
+    "5": 3,
+    "6": 16,
+    "7": 14,
+    "8": 19,
+    "9": 11,
+    "10": 4,
+    "11": 3,
+    "12": 11,
+    "13": 5,
+    "14": 4,
+    "15": 1
+   }
+  }
+ }
+}

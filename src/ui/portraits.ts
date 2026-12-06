@@ -16,9 +16,27 @@ import { FIFRELIN_PALETTE, FRONDEUR_PALETTE, GLUCK_PALETTE, KRIK_PALETTE, MAESTR
 import { EXPO } from "../render/sprites/expo";
 import { SECRET } from "../render/sprites/secret";
 import { CHAPELLE } from "../render/sprites/chapelle";
+import { PRETRESSE } from "../render/sprites/pretresse";
+import { PIEGES } from "../render/sprites/pieges";
+import { PIEGES_CHAMPI } from "../render/sprites/piegesChampi";
+import { PIEGES_OSS } from "../render/sprites/piegesOss";
+import { HERO_BASE, HERO_PALETTE } from "../render/sprites/heros";
 
 type Pic = { rows: readonly string[]; palette: Record<string, string> };
 const kobold = (palette: Record<string, string>): Pic => ({ rows: SCHRAT.idleDown[0], palette });
+/** Le reflet : le héros, passé dans le tain du miroir (couleurs mêlées d'un bleu d'argent). */
+const mirrored = (palette: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(palette).map(([k, c]) => {
+      const n = parseInt(c.slice(1, 7), 16);
+      const mix = (v: number, t: number) => Math.round(v * 0.45 + t * 0.55);
+      const r = mix((n >> 16) & 255, 160);
+      const g = mix((n >> 8) & 255, 196);
+      const b = mix(n & 255, 232);
+      return [k, `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`];
+    }),
+  );
+const colosse = PRETRESSE.co_111;
 
 const PORTRAITS: Record<string, Pic> = {
   "m:schrat": kobold(SCHRAT_PALETTE),
@@ -31,6 +49,16 @@ const PORTRAITS: Record<string, Pic> = {
   // Section 2 (planche art/mobs_champi_v1.png).
   ...Object.fromEntries(["myconide", "sporelin", "cueilleur", "envahi"].map((id) => [`m:${id}`, { rows: MOBS_CHAMPI[id].frames.idleDown0, palette: MOBS_CHAMPI[id].palette }])),
   ...Object.fromEntries(Object.keys(MOBS_OSS).map((id) => [`m:${id}`, { rows: MOBS_OSS[id].frames.idleDown0, palette: MOBS_OSS[id].palette }])),
+  // Passe du 2026-12-06 : chaque fiche a son image.
+  "m:reflet": { rows: HERO_BASE.humain.idleDown[0], palette: mirrored(HERO_PALETTE) },
+  "m:fidele": { rows: MOBS_CHAMPI.fidele.frames.idleDown0, palette: MOBS_CHAMPI.fidele.palette },
+  "m:vespere": NUIT.vespere0,
+  "m:pretresse": PRETRESSE.pr_idle0,
+  "m:colosse": colosse,
+  "m:craneColosse": { rows: colosse.rows.slice(0, 11).map((r) => r.slice(14, 34)), palette: colosse.palette },
+  "m:brasColosse": { rows: colosse.rows.slice(10, 47).map((r) => r.slice(0, 13)), palette: colosse.palette },
+  // Les pièges, armés (« t:kind »).
+  ...Object.fromEntries(Object.entries({ ...PIEGES, ...PIEGES_CHAMPI, ...PIEGES_OSS }).filter(([k]) => !k.includes("Sprung") && !/^gas[12]$/.test(k)).map(([k, v]) => [`t:${k === "gas0" ? "gas" : k}`, v])),
   "n:gluck": kobold(GLUCK_PALETTE),
   "n:krik": kobold(KRIK_PALETTE),
   "n:fifrelin": kobold(FIFRELIN_PALETTE),

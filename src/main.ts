@@ -3020,7 +3020,8 @@ function compareNode(def: ItemDef): HTMLElement | null {
   return node;
 }
 
-function itemCard(def: ItemDef, count = 1, note = ""): HTMLElement {
+/** `encyclopedie` : la fiche de l'encyclopédie, sans comparaison avec l'équipement ni « trop bas » (hors partie). */
+function itemCard(def: ItemDef, count = 1, note = "", encyclopedie = false): HTMLElement {
   const card = el("div", "item-card");
   const picture = el("div", "item-card-icon");
   picture.append(itemIcon(def.id as ItemId));
@@ -3034,9 +3035,9 @@ function itemCard(def: ItemDef, count = 1, note = ""): HTMLElement {
   if (def.speed) rows.push(["Vitesse", def.speed === "slow" ? "Lente" : "Rapide"]);
   if (def.stunOn) rows.push(["Assomme", `sur un ${def.stunOn} ou plus au dé`]);
   if (def.poison) rows.push(["Poison", `${def.poison.damage} / tour, ${def.poison.turns} tours`]);
-  if (def.heal) rows.push(["Soin", `+${def.heal + game.race.foodBonus} PV`]);
+  if (def.heal) rows.push(["Soin", `+${def.heal + (encyclopedie ? 0 : game.race.foodBonus)} PV`]);
   if (def.lightTurns) rows.push(["Lumière", `${def.lightTurns} tours`]);
-  if (def.level) rows.push(["Niveau", `${def.level}${game.tooLow(def) ? " (trop bas)" : ""}`]);
+  if (def.level) rows.push(["Niveau", `${def.level}${!encyclopedie && game.tooLow(def) ? " (trop bas)" : ""}`]);
   if (def.armorClass) rows.push(["Armure", `CA ${def.armorClass}`]);
   if (def.reduction) rows.push(["Défense", `${Math.max(0, def.reduction - 1)} à ${def.reduction + 1} par coup`]);
   if (def.acBonus) rows.push(["Armure", `+${def.acBonus} CA`]);
@@ -3044,7 +3045,7 @@ function itemCard(def: ItemDef, count = 1, note = ""): HTMLElement {
   const stats = el("div", "item-card-stats");
   for (const [label, value] of rows) stats.append(el("span", "", label), el("span", "item-card-value", value));
   body.append(stats);
-  const cmp = compareNode(def);
+  const cmp = encyclopedie ? null : compareNode(def);
   if (cmp) body.append(cmp);
   body.append(el("div", "item-card-desc", def.description));
   card.append(picture, body);
@@ -4071,7 +4072,7 @@ function renderCodex(): void {
         .map((def) => {
           // Qui commence la partie avec cet objet ?
           const owners = Object.values(CLASSES).filter((c) => c.startingItems.some((s) => s.item === def.id)).map((c) => c.name);
-          return itemCard(def, 1, owners.length ? ` — départ : ${owners.join(", ")}` : "");
+          return itemCard(def, 1, owners.length ? ` · départ : ${owners.join(", ")}` : "", true);
         });
       section(title, all.length, cards);
     }
@@ -4092,7 +4093,7 @@ function renderCodex(): void {
     nodes.push(el("h3", "", "Pièges"));
     for (const [kind, text] of Object.entries(CODEX_TRAPS)) {
       const name = TRAPS[kind as keyof typeof TRAPS].name;
-      nodes.push(codexCard("square", "#8a7656", name.charAt(0).toUpperCase() + name.slice(1), "Piège", text));
+      nodes.push(codexCard("square", "#8a7656", name.charAt(0).toUpperCase() + name.slice(1), "Piège", text, portrait(`t:${kind}`)));
     }
     nodes.push(el("h3", "", "États"));
     for (const st of CODEX_STATES) {

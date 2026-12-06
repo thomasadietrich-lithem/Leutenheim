@@ -149,3 +149,4 @@ Image moyenne en ms (processeur ×4, 412 × 915, densité 3, salle d'essai) ; pl
 | 2026-12-02_11h28 | 57c3a83 | 35.3 | 31.9 | 41.2 | 23.1 | 22.6 | 22.3 | 3.5 | 1.09 | Zoom : cases à leur taille tout de suite, blocs posés à l'échelle pendant le geste, peu de blocs neufs par image ; souffle violet de la bombe |
 | 2026-12-02_13h32 | 3cc9de4 | 33.1 | 31.1 | 31.2 | 24.8 | 26.6 | 21.8 | 2.59 | 0.98 | Cases jamais peintes comptées dans le budget par image (dézoom d'un étage exploré) ; arène fermée, paille, affiches |
 | 2026-12-06_15h09 | 7ab973a | 29.7 | 30.6 | 28.8 | 23 | 19.4 | 18.6 | 2.8 | 1.09 | Menu : « En savoir plus » réduit à « Ça arrive bientôt » |
+| 2026-12-06_15h23 | 8d14d9d | 31.2 | 30.9 | 40.3 | 21.2 | 19.3 | 20.9 | 2.7 | 1.39 | Encyclopédie réécrite, portraits ajoutés, Halfelin et Elfe bloqués |

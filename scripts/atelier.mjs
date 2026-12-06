@@ -19,6 +19,8 @@ const PLANCHES = [
   ["salle_bain_v1.png", "Salle de bain du Kobold", "EN JEU."],
   ["soeur_v1.png", "Sœur Osseuse", "EN JEU ; dessin à valider."],
   ["trainards_v3.png", "Trainards v3", "Validés : tonneau, caisses, botte de paille, squelette à butin, grille ronde."],
+  ["nuit_v1.png", "Salles de nuit v1 — cimetière, embaumement, bal macabre, cuisine aux spores, le Gouffre", "EN JEU (2026-11-29) : meubles, Pelle-Creuse, Dame Bandelette, Boletus, la Vespère, le vide et les passerelles."],
+  ["arene_v1.png", "Arène de Fifrelin v1 — affiches de Kobold et paille", "EN JEU (2026-12-02) : affiche rouge et affiche noire au mur du haut, paille dans l'enclos fermé."],
 ];
 
 const font = readFileSync("node_modules/@fontsource/vt323/files/vt323-latin-400-normal.woff2").toString("base64");

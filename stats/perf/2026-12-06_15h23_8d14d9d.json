@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-06T15:23:43.436Z",
+ "commit": "8d14d9d",
+ "note": "Encyclopédie réécrite, portraits ajoutés, Halfelin et Elfe bloqués",
+ "logic": {
+  "tickMs": 2.7,
+  "lightMs": 1.39,
+  "visionMs": 0.53
+ },
+ "scenes": {
+  "immobile": {
+   "n": 79,
+   "avg": 31.2,
+   "p95": 50,
+   "max": 50,
+   "fps": 32,
+   "js": 13
+  },
+  "marche": {
+   "n": 162,
+   "avg": 30.9,
+   "p95": 50,
+   "max": 83.4,
+   "fps": 32,
+   "js": 11
+  },
+  "retour": {
+   "n": 124,
+   "avg": 40.3,
+   "p95": 66.6,
+   "max": 100,
+   "fps": 25,
+   "js": 9
+  },
+  "zoom": {
+   "n": 130,
+   "avg": 21.2,
+   "p95": 49.9,
+   "max": 66.7,
+   "fps": 47,
+   "js": 29
+  },
+  "combat": {
+   "n": 212,
+   "avg": 19.3,
+   "p95": 16.8,
+   "max": 116.7,
+   "fps": 52,
+   "js": 29
+  },
+  "donjon": {
+   "n": 239,
+   "avg": 20.9,
+   "p95": 33.4,
+   "max": 133.3,
+   "fps": 48,
+   "js": 20
+  }
+ },
+ "errors": []
+}

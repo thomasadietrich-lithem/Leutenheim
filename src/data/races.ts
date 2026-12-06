@@ -102,7 +102,7 @@ export const RACES = {
     ...BASE,
     id: "halfelin",
     name: "Halfelin",
-    available: true,
+    available: false, // Bloqué pour l'instant (Thomas, 2026-12-06).
     tagline: "Il esquive et se cache.",
     traits: [
       "Agile : Agilité +1.",
@@ -132,7 +132,7 @@ export const RACES = {
     ...BASE,
     id: "elfe",
     name: "Elfe",
-    available: true,
+    available: false, // Bloqué pour l'instant (Thomas, 2026-12-06).
     tagline: "Il tire de loin et parle bien.",
     traits: [
       "Vue perçante : il voit plus loin, dans le noir comme en lumière.",

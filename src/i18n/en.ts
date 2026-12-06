@@ -2236,8 +2236,6 @@ export const EN: Record<string, string> = {
   "Vous fouillez le squelette : {0} pièces d'or et {1}.": "You search the skeleton: {0} gold coins and {1}.",
   "Vous fouillez le squelette : {0} pièces d'or. Rien d'autre.": "You search the skeleton: {0} gold coins. Nothing else.",
   "En savoir plus": "Learn more",
-  "Cave Roller est un jeu de LTH Studio, fait à la main, case par case.": "Cave Roller is a game by LTH Studio, handmade, tile by tile.",
-  "Bientôt : une page pour suivre le jeu et soutenir son développement.": "Coming soon: a page to follow the game and support its development.",
   "Clac ! La dalle s'enfonce. Un grondement : un pan de mur coulisse et découvre une niche.": "Click! The flagstone sinks. A rumble: a section of wall slides away, revealing a niche.",
   "Grrrrr…": "Rrrrumble…",
   "le crachat du Carillon": "the Carillon's ink spit",
@@ -2867,4 +2865,5 @@ export const EN: Record<string, string> = {
   "« Ah ! Voilà un la. » (+5 PV)": "“Ah! Now that is an A.” (+5 HP)",
   "Effondré": "Collapsed",
   "L'escalier s'est effondré derrière vous. Pas de retour en arrière.": "The stairs collapsed behind you. There is no way back.",
+  "Ça arrive bientôt.": "Coming soon.",
 };

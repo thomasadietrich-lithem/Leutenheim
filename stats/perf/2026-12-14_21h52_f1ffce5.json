@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-14T21:52:44.760Z",
+ "commit": "f1ffce5",
+ "note": "Taches de sang : plus de taches d'écran, de vraies taches de la partie (sous la victime, derrière, en biais)",
+ "logic": {
+  "tickMs": 2.81,
+  "lightMs": 0.9,
+  "visionMs": 0.29
+ },
+ "scenes": {
+  "immobile": {
+   "n": 78,
+   "avg": 31.2,
+   "p95": 50,
+   "max": 50,
+   "fps": 32,
+   "js": 17
+  },
+  "marche": {
+   "n": 169,
+   "avg": 29.6,
+   "p95": 50,
+   "max": 66.7,
+   "fps": 34,
+   "js": 12
+  },
+  "retour": {
+   "n": 176,
+   "avg": 28.4,
+   "p95": 33.4,
+   "max": 50.1,
+   "fps": 35,
+   "js": 8
+  },
+  "zoom": {
+   "n": 119,
+   "avg": 21.3,
+   "p95": 33.4,
+   "max": 66.6,
+   "fps": 47,
+   "js": 23
+  },
+  "combat": {
+   "n": 223,
+   "avg": 18.4,
+   "p95": 16.8,
+   "max": 116.6,
+   "fps": 54,
+   "js": 29
+  },
+  "donjon": {
+   "n": 224,
+   "avg": 22.3,
+   "p95": 33.4,
+   "max": 150,
+   "fps": 45,
+   "js": 25
+  }
+ },
+ "errors": []
+}

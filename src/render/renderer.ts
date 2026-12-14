@@ -347,7 +347,7 @@ export class Renderer {
   private stoneAt = new Map<number, number>();
   private floats: FloatingText[] = [];
   /** Gouttes qui jaillissent d'un personnage touché (micro-animation), et ondes du bruit. */
-  private drops: { x: number; y: number; vx: number; vy: number; color: string; age: number; life: number; splat?: number }[] = [];
+  private drops: { x: number; y: number; vx: number; vy: number; color: string; age: number; life: number }[] = [];
 
   // ---------- Sensation des coups (Thomas, 2026-12-14 : latence, éclair blanc, recul, vraies giclures) ----------
   /** Force des effets de coup : 0,6 léger, 1 normal, 1,5 fort (réglage « Impact »). */
@@ -356,9 +356,6 @@ export class Renderer {
   private impacts = new Map<number, { dx: number; dy: number; age: number; power: number }>();
   /** Éclats au point d'impact. */
   private bursts: { x: number; y: number; age: number; color: string; power: number }[] = [];
-  /** Petites éclaboussures au sol, par étage (en cases, fractionnaires) : seulement à l'écran, pas dans la sauvegarde. */
-  private splats = new Map<number, { x: number; y: number; s: number; color: string }[]>();
-  private splatDepth = 0;
   /** Réglage « Sang » (Thomas, 2026-11-14) : sans lui, ni taches de sang ni gouttes (les flaques de potion restent). */
   private showBlood = true;
 
@@ -2240,20 +2237,20 @@ export class Renderer {
 
   /** Un personnage est touché : quelques gouttes jaillissent et retombent (rouge ; jaune pour un Kobold, noir pour une araignée). */
   addBloodBurst(x: number, y: number, fromX: number, fromY: number, color: StainColor, damage = 3, bones = false): void {
-    if (!this.showBlood && !bones) return;
+    if (!this.showBlood) return;
+    void bones;
     const len = Math.hypot(x - fromX, y - fromY);
     const dx = len ? (x - fromX) / len : Math.random() - 0.5;
     const dy = len ? (y - fromY) / len : Math.random() - 0.5;
-    const shades = bones
-      ? ["#e8e0cc", "#b8ae96", "#8a8070"]
-      : color === "green" ? ["#4f8e1e", "#8ccc3a", "#2a5a12"]
+    // Les gouttes ont exactement les couleurs des taches qu'elles laissent (planche des taches, `BLOOD`).
+    const shades = color === "green" ? ["#4f8e1e", "#8ccc3a", "#2a5a12"]
       : color === "yellow" ? ["#c8a818", "#f0d84a", "#8a7210"]
       : color === "black" ? ["#2a2630", "#5a5466", "#0c0a0e"]
       : color === "soot" ? ["#2a2630", "#3a3a50", "#0c0a0e"]
       : ["#b0202a", "#e04048", "#7a0e14"];
     // VRAIES GICLURES (Thomas, 2026-12-14) : une gerbe en cône dans le sens du coup, d'autant plus fournie que le coup
-    // est fort ; chaque goutte laisse une petite éclaboussure là où elle retombe (sous la victime et sur les dalles
-    // derrière elle). Un mort (squelette, gisant) lâche des éclats d'os, sans tache.
+    // est fort. Les taches au sol sont celles de la partie (`bleed`), mêmes dessins et mêmes couleurs, et elles restent.
+    // (Un mort saigne noir, comme sa tache ; plus d'éclats d'os à part : une seule couleur par créature.)
     const n = Math.round(Math.min(30, 8 + damage * 2.2) * Math.min(1.4, this.impactScale));
     for (let i = 0; i < n; i++) {
       const spread = (Math.random() - 0.5) * 1.3;
@@ -2264,44 +2261,11 @@ export class Renderer {
         x: x + 0.5 + (Math.random() - 0.5) * 0.2, y: y + 0.45,
         vx, vy: vy - 1.2 - Math.random() * 0.8,
         color: shades[i % 3], age: 0, life: 240 + Math.random() * 200,
-        splat: bones ? undefined : i % 3 === 2 ? 2 : 1,
       });
     }
-    // La flaque sous la victime : quelques gouttes posées tout de suite, plus pour un gros coup.
-    if (!bones) {
-      for (let i = 0; i < Math.min(8, 2 + damage); i++) {
-        this.addSplat(x + 0.5 + dx * 0.12 + (Math.random() - 0.5) * 0.5, y + 0.62 + dy * 0.12 + (Math.random() - 0.5) * 0.3, 1 + (Math.random() < 0.4 ? 1 : 0), shades[i % 2 === 0 ? 0 : 2]);
-      }
-    }
   }
 
-  /** Une éclaboussure posée au sol (en cases). Au plus 400 par étage : les plus vieilles s'en vont. */
-  private addSplat(x: number, y: number, s: number, color: string): void {
-    let list = this.splats.get(this.splatDepth);
-    if (!list) this.splats.set(this.splatDepth, (list = []));
-    list.push({ x, y, s, color });
-    if (list.length > 400) list.splice(0, list.length - 400);
-  }
 
-  /** Les éclaboussures de l'étage, sur le sol exploré (sous les voiles d'ombre, qui les assombrissent). */
-  private drawSplats(game: Game, ox: number, oy: number): void {
-    this.splatDepth = game.depth;
-    const list = this.splats.get(game.depth);
-    if (!list || !this.showBlood) return;
-    const { ctx, tile } = this;
-    const px = tile / 16;
-    for (const s of list) {
-      const cx = Math.floor(s.x);
-      const cy = Math.floor(s.y);
-      if (!game.isExplored(cx, cy) || !game.map.isWalkable(cx, cy)) continue;
-      const sx = ox + s.x * tile;
-      const sy = oy + s.y * tile;
-      if (sx < -tile || sy < -tile || sx > this.width + tile || sy > this.height + tile) continue;
-      ctx.fillStyle = s.color;
-      const w = Math.max(1, Math.round(px * s.s));
-      ctx.fillRect(Math.round(sx / px) * px, Math.round(sy / px) * px, w, w);
-    }
-  }
 
   /** Du bruit à cet endroit : des ondes qui s'élargissent (plus le bruit est fort, plus il y en a). */
   addNoise(x: number, y: number, strength: number): void {
@@ -2618,7 +2582,6 @@ export class Renderer {
       for (let cx = Math.floor(x0 / CHUNK); cx <= Math.floor(x1 / CHUNK); cx++) this.drawChunk(game, cx, cy, ox, oy, stains);
     }
     ctx.imageSmoothingEnabled = smoothBefore;
-    this.drawSplats(game, ox, oy);
     // 2) Les voiles d'ombre et de lumière, regroupés par teinte : un seul remplissage par teinte (et non un par case).
     // Les opacités sont arrondies au 1/64 : invisible à l'œil, mais bien moins de teintes différentes.
     const veils = new Map<string, Path2D>();
@@ -3530,15 +3493,7 @@ export class Renderer {
     // Gouttes de sang : elles partent du coup, retombent (gravité) et s'effacent.
     this.drops = this.drops.filter((d) => {
       d.age += dt;
-      if (d.age < d.life) return true;
-      // Une goutte de sang retombe : elle laisse une éclaboussure (là où sa courbe touche le sol, un peu sous son départ).
-      if (d.splat) {
-        const t = d.life / 1000;
-        const lx = d.x + d.vx * t;
-        const ly = Math.min(d.y + d.vy * t + 9 * t * t, d.y + 0.9) + 0.15;
-        this.addSplat(lx, ly, d.splat, d.color);
-      }
-      return false;
+      return d.age < d.life;
     });
     for (const d of this.drops) {
       const t = d.age / 1000;

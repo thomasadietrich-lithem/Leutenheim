@@ -544,7 +544,7 @@ export const RULES = {
   trackersAlert: 0,
   trackersHunt: 0,
   /** Taches de sang gardées par étage, au plus. */
-  bloodMax: 150,
+  bloodMax: 250,
   fireDamage: { count: 1, sides: 4, bonus: 0 },
   /** Section 2 : la mousse des pavés propage le feu à une case voisine (chance par tour d'une case en feu), qui brûle
    *  tant de tours ; une case ne prend feu qu'une fois par la mousse (Thomas, 2026-11-14 : « un peu, pas beaucoup » ; C). */

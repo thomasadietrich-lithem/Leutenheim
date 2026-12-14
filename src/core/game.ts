@@ -1617,7 +1617,7 @@ export class Game {
     const result = rollAttack(this.rng, m, { armorClass: this.hero.armorClass + this.guardBonus() + this.undeadWard(m) });
     this.soakHit(result);
     this.events.push({ type: "attack", attacker: m, target: this.hero, result });
-    if (result.damage > 0) this.bleed(this.hero, m);
+    if (result.damage > 0) this.bleed(this.hero, m, result.damage);
     this.hurtHero(result.damage, this.killerName(m));
     if (result.damage > 0 && this.bastionActive() && !m.boss && (m.size ?? 1) === 1 && this.hero.hp > 0) this.knockBack(m);
   }
@@ -1707,7 +1707,7 @@ export class Game {
         this.soakHit(result);
         this.events.push({ type: "attack", attacker: m, target: this.hero, result, ranged: true });
         if (result.damage > 0) this.stopTravel();
-        if (result.damage > 0) this.bleed(this.hero, m);
+        if (result.damage > 0) this.bleed(this.hero, m, result.damage);
         this.hurtHero(result.damage, this.killerName(m));
       }
       return;
@@ -2896,7 +2896,7 @@ export class Game {
         st.bites++;
         this.events.push({ type: "attack", attacker: m, target: hero, result });
         if (result.damage > 0) {
-          this.bleed(hero, m);
+          this.bleed(hero, m, result.damage);
           const venom = MONSTERS.tisseuse.poisonBite;
           if (this.rng.chance(venom.chance)) this.poisonActor(hero, { damage: venom.damage, turns: venom.turns });
         }
@@ -3234,7 +3234,7 @@ export class Game {
       this.refreshLight();
     }
     if (damage > 0) {
-      this.bleed(actor, actor);
+      this.bleed(actor, actor, damage);
       if (actor.kind === "hero") {
         this.hurtHero(damage, { spikes: "un piège à pointes", pit: "une chute dans une fosse", needle: "une aiguille empoisonnée", gas: "le gaz", snare: "un lacet de mycélium", hooks: "des racines-crochets", spores: "des spores", tombSlab: "une chute dans un caveau", boneHands: "des mains d'os", censer: "l'encens", moonMirror: "un miroir de lune", pendulum: "une lame pendule" }[kind]);
       } else {
@@ -3790,7 +3790,7 @@ export class Game {
     if (def.gasTurns) this.puffGas(trap, def.gasTurns);
     const damage = def.damage && kind !== "pit" ? this.trapDamage(this.hero, def.damage) : 0;
     if (damage > 0) {
-      this.bleed(this.hero, this.hero);
+      this.bleed(this.hero, this.hero, damage);
       this.hurtHero(damage, "un piège mal désamorcé");
     }
   }
@@ -5040,7 +5040,7 @@ export class Game {
       m.heroHurt = true;
       m.hp = 0;
       this.events.push({ type: "heavyBlow", actor: m, kind: "oneShot" });
-      this.bleed(m, this.hero);
+      this.bleed(m, this.hero, 8);
       this.raiseAlarm(RULES.alarmCombat, m);
       this.removeIfDead(m);
     } else if (id === "charge") {
@@ -6223,7 +6223,14 @@ export class Game {
    * derrière elle (à l'opposé du coup) ; si c'est un mur, la tache est sur le mur. Choix sans tirer au sort
    * (pour ne pas changer le hasard des combats) : il dépend du tour et de la position.
    */
-  private bleed(target: Actor, from: Point): void {
+  /**
+   * Un coup qui porte fait couler du sang (Thomas, 2026-12-14 : « de vraies giclures, davantage sous le personnage et
+   * sur les dalles autour » ; puis « l'éclaboussure ne persiste pas, deux types et deux couleurs de sang ») : TOUJOURS
+   * une tache sous la victime ; à partir de 3 dégâts, une giclure derrière elle, à l'opposé du coup (sur le mur s'il y
+   * en a un) ; à partir de 6, une de plus, en biais. Ce sont les vraies taches de l'étage : mêmes dessins, mêmes
+   * couleurs, gardées dans la sauvegarde. Choix sans tirer au sort (pour ne pas changer le hasard des combats).
+   */
+  private bleed(target: Actor, from: Point, damage = 3): void {
     const def = target.kind === "monster" ? MONSTERS[target.defId as keyof typeof MONSTERS] : undefined;
     const color = def?.blood ?? "red";
     // La Tisseuse (2 × 2) saigne du côté où on la frappe : la case de son carré la plus proche du coup.
@@ -6231,24 +6238,32 @@ export class Game {
     const hash = (victim.x * 73 + victim.y * 151 + this.turn * 17 + victim.id * 7) >>> 0;
     const dx = Math.sign(victim.x - from.x);
     const dy = Math.sign(victim.y - from.y);
-    const behind = { x: victim.x + dx, y: victim.y + dy };
-    // Les murs proches prennent volontiers des giclures (surtout dans un couloir, où il y en a de chaque côté) :
-    // d'abord le mur derrière la victime, sinon un mur voisin.
-    const walls: Point[] = [];
-    if ((dx || dy) && this.map.get(behind.x, behind.y) === Tile.Wall) walls.push(behind);
-    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const w = { x: victim.x + ox, y: victim.y + oy };
-      if (this.map.get(w.x, w.y) === Tile.Wall && !walls.some((p) => p.x === w.x && p.y === w.y)) walls.push(w);
+    const put = (x: number, y: number, k: number) => {
+      const wall = this.map.get(x, y) === Tile.Wall;
+      if (!wall && !this.map.isWalkable(x, y)) return;
+      const h = (hash >> k) >>> 0;
+      const stains = this.current.blood;
+      const same = stains.findIndex((b) => b.x === x && b.y === y && b.color === color);
+      if (same >= 0) stains.splice(same, 1);
+      stains.push({ x, y, color, shape: wall ? 2 : ((h % 2) as 0 | 1), turn: (h >> 1) % 8 });
+      while (stains.length > RULES.bloodMax) stains.shift();
+    };
+    put(victim.x, victim.y, 0);
+    if (damage >= 3) {
+      if (dx || dy) put(victim.x + dx, victim.y + dy, 3);
+      else {
+        // Sans sens (piège, poison) : sur une case voisine.
+        const [ox, oy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][hash % 4];
+        put(victim.x + ox, victim.y + oy, 3);
+      }
     }
-    const onWall = walls.length > 0 && hash % 5 < 3;
-    const wall = walls[(hash >> 3) % Math.max(1, walls.length)];
-    const at = onWall ? wall : hash % 2 === 0 || !this.map.isWalkable(behind.x, behind.y) ? { x: victim.x, y: victim.y } : behind;
-    const shape: 0 | 1 | 2 = onWall ? 2 : ((hash >> 2) % 2 as 0 | 1);
-    const stains = this.current.blood;
-    const same = stains.findIndex((b) => b.x === at.x && b.y === at.y);
-    if (same >= 0) stains.splice(same, 1);
-    stains.push({ x: at.x, y: at.y, color, shape, turn: (hash >> 5) % 8 });
-    if (stains.length > RULES.bloodMax) stains.shift();
+    if (damage >= 6 && (dx || dy)) {
+      // En biais, de part ou d'autre de la ligne du coup.
+      const side = hash % 2 ? 1 : -1;
+      const bx = dx !== 0 && dy !== 0 ? (side > 0 ? dx : 0) : dx + (dx === 0 ? side : 0);
+      const by = dx !== 0 && dy !== 0 ? (side > 0 ? 0 : dy) : dy + (dy === 0 ? side : 0);
+      put(victim.x + bx, victim.y + by, 6);
+    }
   }
 
   /** Une tache de sang posée sur une case (cocon ou œufs crevés). */
@@ -11922,7 +11937,7 @@ export class Game {
       if (this.over || this.inReach(m, this.hero)) continue;
       const result = rollAttack(this.rng, m, this.hero);
       this.events.push({ type: "attack", attacker: m, target: this.hero, result, opportunity: true });
-      if (result.damage > 0) this.bleed(this.hero, m);
+      if (result.damage > 0) this.bleed(this.hero, m, result.damage);
       this.hurtHero(result.damage, this.killerName(m));
       attacked = true;
     }
@@ -12160,7 +12175,7 @@ export class Game {
     const drops = this.spillLoot(at.x, at.y, gold, loot);
     this.events.push({ type: "maiden", action: action as "pick" | "break" | "key", x: at.x, y: at.y, d20, bonus, total, success, damage, gold, item: loot.item, count: loot.count, drops });
     if (damage > 0) {
-      this.bleed(this.hero, this.hero);
+      this.bleed(this.hero, this.hero, damage);
       this.hurtHero(damage, "la pointe d'un sarcophage");
     }
   }
@@ -12328,7 +12343,7 @@ export class Game {
     if (result.hit && intact && monster.hp <= 0 && !monster.boss) this.events.push({ type: "heavyBlow", actor: monster, kind: "oneShot" });
     // Coup critique : le monstre est PROJETÉ d'une case en arrière (Thomas, 2026-11-12), s'il reste debout.
     if (RULES.critKnockback && result.critical && monster.hp > 0 && !monster.boss) this.knockBack(monster);
-    if (result.damage > 0) this.bleed(monster, this.hero);
+    if (result.damage > 0) this.bleed(monster, this.hero, result.damage);
     this.raiseAlarm(RULES.alarmCombat, monster);
     this.wakeNear(monster);
     // Arme enduite de poison (potion) : le coup qui porte empoisonne.
@@ -12655,7 +12670,7 @@ export class Game {
       victim.heroHurt = true;
       this.noteBossHit(victim, result.damage);
       this.events.push({ type: "attack", attacker: this.hero, target: victim, result, ranged: true });
-      if (result.damage > 0) this.bleed(victim, origin);
+      if (result.damage > 0) this.bleed(victim, origin, result.damage);
       hit = result.hit;
       // Potion glissante : la flèche le fait glisser.
       if (hit && victim.hp > 0 && victim.slippery) this.slide(victim, this.hero);
@@ -13099,7 +13114,7 @@ export class Game {
         // Le monstre a rattrapé le héros : le combat reprend normalement.
         m.wary = false;
         this.events.push({ type: "attack", attacker: m, target: this.hero, result });
-        if (result.damage > 0) this.bleed(this.hero, m);
+        if (result.damage > 0) this.bleed(this.hero, m, result.damage);
         // Bastion (voie bleue, Rang III) : qui touche le héros au contact recule d'une case.
         if (result.damage > 0 && this.bastionActive() && !m.boss && (m.size ?? 1) === 1) this.knockBack(m);
         this.raiseAlarm(RULES.alarmCombat, this.hero);
@@ -13220,7 +13235,7 @@ export class Game {
     this.soakHit(result);
     this.events.push({ type: "attack", attacker: m, target: hero, result, ranged: true });
     if (result.damage > 0) this.stopTravel();
-    if (result.damage > 0) this.bleed(hero, m);
+    if (result.damage > 0) this.bleed(hero, m, result.damage);
     this.raiseAlarm(RULES.alarmCombat, hero);
     this.hurtHero(result.damage, this.killerName(m));
     return true;
@@ -13470,7 +13485,7 @@ export class Game {
     foe.asleep = false;
     if (foe.feud === undefined) foe.feud = m.id;
     this.events.push({ type: "infight", attacker: m, target: foe, hit: result.hit, damage: result.damage });
-    if (result.damage > 0) this.bleed(foe, m);
+    if (result.damage > 0) this.bleed(foe, m, result.damage);
     this.raiseAlarm(RULES.alarmCombat, foe);
     if (foe.hp <= 0) {
       this.removeIfDead(foe, false);

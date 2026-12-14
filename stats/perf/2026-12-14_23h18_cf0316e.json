@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-14T23:18:57.168Z",
+ "commit": "cf0316e",
+ "note": "Gravures retirées sous pièges, escalier, eau et meubles",
+ "logic": {
+  "tickMs": 2.48,
+  "lightMs": 0.83,
+  "visionMs": 0.31
+ },
+ "scenes": {
+  "immobile": {
+   "n": 106,
+   "avg": 23.1,
+   "p95": 33.4,
+   "max": 33.4,
+   "fps": 43,
+   "js": 14
+  },
+  "marche": {
+   "n": 247,
+   "avg": 20.2,
+   "p95": 33.4,
+   "max": 50.1,
+   "fps": 49,
+   "js": 10
+  },
+  "retour": {
+   "n": 230,
+   "avg": 21.7,
+   "p95": 33.4,
+   "max": 33.4,
+   "fps": 46,
+   "js": 7
+  },
+  "zoom": {
+   "n": 108,
+   "avg": 26.4,
+   "p95": 33.4,
+   "max": 49.9,
+   "fps": 38,
+   "js": 7
+  },
+  "combat": {
+   "n": 212,
+   "avg": 19.3,
+   "p95": 33.4,
+   "max": 133.4,
+   "fps": 52,
+   "js": 21
+  },
+  "donjon": {
+   "n": 285,
+   "avg": 17.4,
+   "p95": 16.8,
+   "max": 83.4,
+   "fps": 57,
+   "js": 14
+  }
+ },
+ "errors": []
+}

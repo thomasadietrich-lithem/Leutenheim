@@ -824,6 +824,19 @@ export class Game {
     if (fresh && !state.boss && !this.sandbox) this.placeSpecialRoom(state, depth);
     if (fresh && state.ball) this.placeDancers(state);
     if (fresh && !state.boss && !this.sandbox && !this.testRun && this.graveFrom && this.graveFrom.depth === depth) this.placeGrave(state, this.graveFrom);
+    // GRAVURES (spirales, croix, rosaces, runes) : jamais sous une dalle particulière (Thomas, 2026-12-15) — piège,
+    // escalier, flaque ou gravier, meuble posé à plat. Les traces d'usure du sol, elles, restent partout.
+    if (fresh && state.motifs?.length) {
+      const special = (x: number, y: number) =>
+        state.traps.some((t) => t.x === x && t.y === y) ||
+        (state.stairs.x === x && state.stairs.y === y) ||
+        state.map.get(x, y) !== Tile.Floor ||
+        state.furniture.some((f) => furnitureCells(f).some((c) => c.x === x && c.y === y));
+      state.motifs = state.motifs.filter((m) => {
+        for (let dy = 0; dy < MOTIF_SIZE[m.kind]; dy++) for (let dx = 0; dx < MOTIF_SIZE[m.kind]; dx++) if (special(m.x + dx, m.y + dy)) return false;
+        return true;
+      });
+    }
     for (const m of this.monsters) {
       m.fromX = m.x;
       m.fromY = m.y;

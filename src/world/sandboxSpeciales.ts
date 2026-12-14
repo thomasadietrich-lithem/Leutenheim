@@ -43,7 +43,7 @@ export function buildSandboxSpeciales(): SandboxFloor {
   torch(hub, 10);
   const start = { x: 6, y: 19 };
   for (const [x, y, item, count] of [
-    [5, 16, "or", 120], [7, 16, "omelette", 1], [9, 16, "cuisse_poulet", 2], [11, 16, "pomme", 3],
+    [5, 16, "or", 120], [9, 16, "cuisse_poulet", 2], [11, 16, "pomme", 3],
     [5, 22, "potion_jouvence", 1], [7, 22, "fleche", 10],
   ] as [number, number, SandboxFloor["ground"][number]["item"], number][]) ground.push({ x, y, item, count });
   const stairs = { x: 15, y: 22 };

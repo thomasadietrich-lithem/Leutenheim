@@ -126,7 +126,7 @@ export interface KrikMemory {
 }
 
 /** La flaque qu'une potion laisse en éclatant : sa couleur. */
-const POTION_STAIN: Record<string, StainColor> = { youth: "pYouth", poison: "pPoison", haste: "pHaste", fire: "pFire", smoke: "soot", fog: "soot", urchin: "pUrchin", stone: "pStone", discord: "pDiscord", grow: "pGrow", slip: "pSlip", frost: "pHaste" };
+const POTION_STAIN: Record<string, StainColor> = { youth: "pYouth", poison: "pPoison", haste: "pHaste", fire: "pFire", smoke: "soot", fog: "soot", urchin: "pUrchin", stone: "pStone", discord: "pDiscord", grow: "pGrow", slip: "pSlip", frost: "pFrost" };
 
 /** Ce que Sœur Osseuse sait du héros, le temps d'une partie. */
 export interface SoeurMemory {
@@ -349,6 +349,10 @@ export class Game {
         if (state.torches.some((t) => t.x === x && t.y === y) || state.furniture.some((f) => f.y === y && Math.abs(f.x - x) <= 1 && (FURNITURE_KINDS[f.kind]?.wall || f.x === x))) continue;
         if (state.furniture.some((f) => f.x === x && f.y === r.y) || inEnigma({ x, y: r.y })) continue;
         if ([x - 1, x + 1].some((nx) => state.map.isDoor(nx, y))) continue;
+        // Jamais sur le mur d'un passage secret ni sur son creux (Thomas, 2026-12-14).
+        const sr = state.secretRoom;
+        if (sr && [sr.entry, sr.peek].some((p) => Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1)) continue;
+        if (state.zone && Math.abs(state.zone.entry.x - x) <= 1 && Math.abs(state.zone.entry.y - y) <= 1) continue;
         spots.push({ x, y });
       }
     }
@@ -546,7 +550,9 @@ export class Game {
         placeGrounds(floor, seed, depth, quiet);
       }
       // Section 2 : pas de dalles gravées (Thomas, 2026-11-15 : « retire les designs gravure au sol »).
-      const motifs = (sandboxFloor ? sandboxFloor.motifs : bossFloor || champi || oss ? [] : placeMotifs(floor, seed)).filter((m) => !enigmaPlaced.some((p) => this.inRect(m, p.enigma.room)));
+      const motifs = (sandboxFloor ? sandboxFloor.motifs : bossFloor || champi || oss ? [] : placeMotifs(floor, seed)).filter((m) => !enigmaPlaced.some((p) => this.inRect(m, p.enigma.room)) &&
+        // Ni dans une salle à thème (dalles particulières : cuisine, bains, prison…) ni dans une salle à épreuve (2026-12-14).
+        ![...furnished.themes.map((t) => floor.rooms[t.room]), ...enigmaHosts.map((h) => floor.rooms[h])].some((r) => r && m.x < r.x + r.w + 1 && r.x - 1 < m.x + MOTIF_SIZE[m.kind] && m.y < r.y + r.h + 1 && r.y - 1 < m.y + MOTIF_SIZE[m.kind]));
       state = {
         map: floor.map,
         start: floor.start,
@@ -583,7 +589,7 @@ export class Game {
       if (bossFloor) for (const sec of bossFloor.secrets) state.secrets.push({ ...sec, found: false });
       // Le Colporteur : dans la salle d'essai, et au 4e étage de chaque section (Thomas, 2026-11-12).
       if (sandboxFloor) state.merchant = makeMerchant(sandboxFloor.merchant, sandboxFloor.merchant.home, SANDBOX_WARES, seed);
-      else if (!bossFloor && (depth - 1) % 5 === MERCHANT.floorInSection - 1) state.merchant = this.placeMerchant(floor, seed, depth) ?? undefined;
+      else if (!bossFloor && (depth - 1) % 5 === MERCHANT.floorInSection - 1) state.merchant = this.placeMerchant({ ...floor, enigmas: state.enigmas }, seed, depth) ?? undefined;
       // Salle d'essai de la section 2 : ni porte du compteur, ni poulet, ni PNJ (seulement le décor et les monstres).
       const plainSandbox = sandboxFloor?.look === "champi" || !!sandboxFloor?.plain;
       if (!bossFloor && !plainSandbox && (sandboxFloor || this.funOf(depth) === "counter")) {
@@ -764,6 +770,25 @@ export class Game {
       // cases autour de la salle, porte et couloir d'accès compris.
       const nearBox = (p: Point) => state.enigmas!.some((e) => p.x >= e.room.x - 2 && p.y >= e.room.y - 2 && p.x < e.room.x + e.room.w + 2 && p.y < e.room.y + e.room.h + 2);
       state.traps = state.traps.filter((t) => !nearBox(t));
+      // DES TORCHES ÉTEINTES aux murs de la salle à épreuve, qui s'allument quand on y entre (Thomas, 2026-12-14).
+      // (Pas dans l'Ossuaire : seule la lune y éclaire.)
+      for (const e of state.look === "ossuaire" ? [] : state.enigmas) {
+        const h = e.hall ?? e.room;
+        const spots: LightSource[] = [];
+        const tryWall = (x: number, y: number, fx: number, fy: number) => {
+          if (spots.length >= 2 || state.map.get(x, y) !== Tile.Wall || state.map.get(x + fx, y + fy) !== Tile.Floor) return;
+          if (state.torches.some((t) => Math.abs(t.x - x) + Math.abs(t.y - y) <= 1)) return;
+          if (spots.some((t) => Math.abs(t.x - x) + Math.abs(t.y - y) <= 2)) return;
+          spots.push({ x, y, radius: 5, faceX: fx, faceY: fy, lit: false, trial: true });
+        };
+        // Au mur du haut d'abord (on les voit bien), aux deux bouts ; sinon sur les côtés.
+        for (const x of [h.x + 1, h.x + h.w - 2, h.x, h.x + h.w - 1]) tryWall(x, h.y - 1, 0, 1);
+        for (const y of [h.y + 1, h.y + h.h - 2]) {
+          tryWall(h.x - 1, y, 1, 0);
+          tryWall(h.x + h.w, y, -1, 0);
+        }
+        state.torches.push(...spots);
+      }
       // Aucun objet posé au sol dans la salle à épreuve (Thomas, 2026-11-24), sauf la clef d'argent : ce qui y serait
       // tombé va sur la case libre la plus proche, dehors.
       const taken = new Set(state.ground.map((g) => `${g.x},${g.y}`));
@@ -789,8 +814,8 @@ export class Game {
     }
     if (fresh && !state.boss) this.placeQuestNpc(state, depth);
     if (fresh && !state.boss && !this.sandbox) this.placeAffiches(state, depth);
-    // Le nid à poules : UNE FOIS PAR SECTION (Thomas, 2026-11-25), sur un étage tiré au hasard (1 à 4 de la section).
-    if (fresh && !state.boss && !this.sandbox && depth <= 2 * RULES.floorsPerSection) {
+    // Le nid à poules : RETIRÉ (Thomas, 2026-12-14 : « retire le trou à poules et l'omelette dedans »).
+    if (RULES.chickenRingEnabled && fresh && !state.boss && !this.sandbox && depth <= 2 * RULES.floorsPerSection) {
       const section = Math.floor((depth - 1) / RULES.floorsPerSection);
       const pick = section * RULES.floorsPerSection + new Rng((this.runSeed ^ 0xc41c4e) + section).int(1, RULES.floorsPerSection - 1);
       if (pick === depth) this.placeChickenRing(state);
@@ -3472,21 +3497,23 @@ export class Game {
           this.events.push({ type: "enigma", what: "gate", x: gate.x, y: gate.y });
         }
       }
-      if (e.kind === "gardiens" && gate && e.gazes) {
+      // Le coffre ouvert, les gardiens s'éteignent (Thomas, 2026-12-14).
+      if (e.kind === "gardiens" && gate && e.gazes && !e.solved) {
         const inside = this.enigmaAt(this.hero) === e;
+        const seen = inside && e.gazes.some((g) => {
+          const i = g.findIndex((c) => c.x === this.hero.x && c.y === this.hero.y);
+          return i >= 0 && !g.slice(0, i + 1).some((c) => this.fog.some((f) => f.x === c.x && f.y === c.y));
+        });
         if (gate.kind === "herseUp" && !e.dropped && inside) {
-          const seen = e.gazes.some((g) => {
-            const i = g.findIndex((c) => c.x === this.hero.x && c.y === this.hero.y);
-            return i >= 0 && !g.slice(0, i + 1).some((c) => this.fog.some((f) => f.x === c.x && f.y === c.y));
-          });
           if (seen && !this.actorAt(gate.x, gate.y)) {
             gate.kind = "herse";
             this.map.set(gate.x, gate.y, Tile.Furniture);
             e.dropped = true;
             this.events.push({ type: "enigma", what: "seen", x: gate.x, y: gate.y });
           }
-        } else if (e.dropped && (!inside || (e.hall && !this.inRect(this.hero, e.hall)))) {
-          // Sorti de la salle, ou passé derrière la herse (partie d'avant ce correctif, Thomas 2026-11-24) : elle se relève.
+        } else if (e.dropped && (!seen || !inside || (e.hall && !this.inRect(this.hero, e.hall)))) {
+          // Sorti du regard des statues (Thomas, 2026-12-14 : « pas dès qu'on sort de la pièce »), ou de la salle : la
+          // herse se relève, on peut retenter.
           gate.kind = "herseUp";
           this.map.set(gate.x, gate.y, Tile.Floor);
           e.dropped = false;
@@ -6042,7 +6069,8 @@ export class Game {
     const genOf = (f: { x: number; y: number }) => Math.min(...near(f).map((fl) => fl.gen ?? 0));
     for (const w of webs) {
       this.current.furniture = this.current.furniture.filter((o) => o !== w);
-      this.current.furniture.push({ x: w.x, y: w.y, kind: "ashes1" });
+      // Une toile ne laisse pas un tas de cendres, juste une trace de suie (Thomas, 2026-12-14).
+      this.stain(w.x, w.y, "soot");
       this.map.touch(w.x, w.y);
       // Nappes et grande toile (nichée) : la flamme court de toile en toile, une case par tour.
       const sheet = w.kind.startsWith("webN") || w.kind.startsWith("webHub");
@@ -6086,9 +6114,15 @@ export class Game {
         if (def.blocks) this.map.set(c.x, c.y, Tile.Floor);
         else this.map.touch(c.x, c.y);
       }
-      // Les meubles plats (tapis, tapis de velours) brûlent et disparaissent ; les autres laissent des cendres.
-      if (!def.flat) this.current.furniture.push({ x: f.x, y: f.y, kind: def.w >= 2 ? "ashes2" : "ashes1" });
-      else for (let dy = -1; dy <= def.h; dy++) for (let dx = -1; dx <= def.w; dx++) this.map.touch(f.x + dx, f.y + dy);
+      // CENDRES À LA MESURE DU MEUBLE (Thomas, 2026-12-14 : « une affiche ne doit pas avoir le même volume qu'un lit » ;
+      // « pas de tas de cendres sur les racines de la section 2 ») : un grand meuble laisse un grand tas, un meuble
+      // ordinaire un petit ; ce qui est plat, mince, accroché au mur ou qu'on enjambe (affiche, racines, tapis,
+      // champignons) ne laisse qu'une trace de suie.
+      const thin = def.flat || def.wall || !def.blocks;
+      if (thin) {
+        for (const c of cells) this.stain(c.x, c.y, "soot");
+        for (let dy = -1; dy <= def.h; dy++) for (let dx = -1; dx <= def.w; dx++) this.map.touch(f.x + dx, f.y + dy);
+      } else this.current.furniture.push({ x: f.x, y: f.y, kind: def.w >= 2 || def.h >= 2 ? "ashes2" : "ashes1" });
     }
   }
 
@@ -6287,7 +6321,7 @@ export class Game {
     // autres taches se superposent ; seule une tache du même genre remplace l'ancienne.
     const same = stains.findIndex((b) => b.x === x && b.y === y && (b.color === "soot") === (color === "soot"));
     if (same >= 0) stains.splice(same, 1);
-    stains.push({ x, y, color, shape: ((x + y) % 2) as 0 | 1, turn: (x * 7 + y * 3) % 8 });
+    stains.push({ x, y, color, shape: this.map.get(x, y) === Tile.Wall ? 2 : (((x + y) % 2) as 0 | 1), turn: (x * 7 + y * 3) % 8 });
     this.trimStains();
   }
 
@@ -6841,6 +6875,7 @@ export class Game {
     this.scorched.clear();
     const played = this.playTick();
     this.scorched.clear();
+    this.lightTrialTorches();
     // Trajet repris (Thomas, 2026-11-16 : « jusqu'à la prochaine interruption, pas coûte que coûte ») : il s'arrête dès
     // que le héros est blessé, qu'un monstre le remarque, ou qu'un monstre éveillé en vue arrive à 3 cases.
     if (this.wary && this.path.length > 0) {
@@ -8002,7 +8037,9 @@ export class Game {
       !(state.morillon && state.morillon.x === x && state.morillon.y === y) &&
       ![state.vernis, state.maestro, state.plumeau, state.clavicule, state.osselet, state.fossoyeur, state.bandelette, state.boletus].some((p) => p && p.x === x && p.y === y) &&
       !(state.fifrelin && state.fifrelin.x === x && state.fifrelin.y === y) &&
-      ![state.chicken, state.farmChicken].some((c) => c && !c.done && c.x === x && c.y === y)
+      ![state.chicken, state.farmChicken].some((c) => c && !c.done && c.x === x && c.y === y) &&
+      // Jamais dans une salle à épreuve ni dans sa petite pièce (Thomas, 2026-12-14 : « un PNJ dans une salle interactive »).
+      !(state.enigmas ?? []).some((e) => [e.room, e.hall].some((r) => r && x >= r.x - 1 && y >= r.y - 1 && x <= r.x + r.w && y <= r.y + r.h))
     );
   }
 
@@ -8637,7 +8674,7 @@ export class Game {
         lines,
         choices: [
           { id: "console", label: "La consoler", stat: "charisme", dc: "medium" },
-          { id: "explain", label: "Lui dire qu'on l'entend sonner, la nuit, sous le village", stat: "intelligence", dc: "medium" },
+          { id: "explain", label: "Lui dire que vous avez entendu sonner, plus bas", stat: "intelligence", dc: "medium" },
           { id: "punish", label: "Proposer de punir les Kobolds", stat: "force", dc: "easy" },
           { id: "craft", label: "Lui fabriquer une cloche de fortune", stat: "agilite", dc: "medium" },
           leave,
@@ -8726,17 +8763,17 @@ export class Game {
         if (!this.quest && this.placeGrates(g, ok) && this.giveTask("soeur_grille")) {
           return {
             lines: ok
-              ? ["« Sous nos pieds ? Alors elle n'est pas fondue. Elle est en bas. »", "« Trois grilles, dans le sol de cet étage. Une seule chante. Écoutez. »", "(Les grilles apparaissent sur la carte ; l'une d'elles scintille.)"]
-              : ["« Des racontars de boulanger. … Mais allez écouter les grilles, tiens. On ne sait jamais. »", "(Les grilles apparaissent sur la carte.)"],
+              ? ["« Plus bas ? Alors elle n'est pas fondue. Elle est en bas. »", "« Trois grilles, dans le sol de cet étage. Une seule chante. Écoutez. »", "(Les grilles apparaissent sur la carte ; l'une d'elles scintille.)"]
+              : ["« Des racontars. … Mais allez écouter les grilles, tiens. On ne sait jamais. »", "(Les grilles apparaissent sur la carte.)"],
             roll,
             done: true,
           };
         }
         if (ok) {
           this.clarityDepth = this.depth;
-          return end(["« Sous nos pieds ? Alors elle n'est pas fondue. Elle est en bas. Quelque part. »", "« Descendez, mon enfant. Et écoutez bien. »", "(Clarté : le poison vous ronge deux fois moins longtemps, sur cet étage.)"]);
+          return end(["« Plus bas ? Alors elle n'est pas fondue. Elle est en bas. Quelque part. »", "« Descendez, mon enfant. Et écoutez bien. »", "(Clarté : le poison vous ronge deux fois moins longtemps, sur cet étage.)"]);
         }
-        return end(["« Des racontars de boulanger. Il dort, il rêve, il entend des cloches. »"]);
+        return end(["« Des racontars. Vous dormez debout, vous entendez des cloches. »"]);
       }
       case "punish":
         if (test()) {
@@ -10184,7 +10221,9 @@ export class Game {
       }
       if ((q.id === "krik_temoin" || q.id === "krik_denonce") && q.got < q.need) {
         const k = this.current.krik;
-        const near = k && !k.gone && this.monsters.some((m) => isKobold(m) && !m.boss && Math.max(Math.abs(m.x - k.x), Math.abs(m.y - k.y)) <= 1);
+        // À trois cases de Krik, et qu'il le voie (Thomas, 2026-12-14 : « amener un Kobold à Krik est irréalisable » :
+        // il fallait le coller à lui, alors que le Kobold court après vous).
+        const near = k && !k.gone && this.monsters.some((m) => isKobold(m) && !m.boss && Math.max(Math.abs(m.x - k.x), Math.abs(m.y - k.y)) <= 3 && hasLineOfSight(this.map, k, m));
         if (near && (q.id === "krik_temoin" || this.hidden)) q.got = q.need;
       }
       if (q.id === "krik_coursier" && this.current.courier) {
@@ -11604,9 +11643,11 @@ export class Game {
     this.monsters.push(m);
   }
 
-  private placeMerchant(floor: { rooms: Room[]; start: Point; stairs: Point; map: GameMap; specials?: { room: Room }[] }, seed: number, depth: number): Merchant | null {
+  private placeMerchant(floor: { rooms: Room[]; start: Point; stairs: Point; map: GameMap; specials?: { room: Room }[]; enigmas?: Enigma[] }, seed: number, depth: number): Merchant | null {
     const inside = (r: Room, p: Point) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
-    const rooms = floor.rooms.filter((r) => !inside(r, floor.start) && !inside(r, floor.stairs) && !(floor.specials ?? []).some((s) => s.room === r) && r.w * r.h >= 12);
+    const rooms = floor.rooms.filter((r) => !inside(r, floor.start) && !inside(r, floor.stairs) && !(floor.specials ?? []).some((s) => s.room === r) && r.w * r.h >= 12 &&
+      // Pas dans une salle à épreuve (Thomas, 2026-12-14).
+      !(floor.enigmas ?? []).some((e) => [e.room, e.hall].some((b) => b && b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h)));
     if (rooms.length === 0) return null;
     const room = rooms[Math.floor(mix(seed, depth, 5) * rooms.length)];
     const cells: Point[] = [];
@@ -11983,6 +12024,22 @@ export class Game {
     this.trimStains();
     this.refreshLight();
     if (!quiet) this.events.push({ type: "doorSplinter", x, y, iron });
+  }
+
+  /** Le héros entre dans une salle à épreuve : ses torches s'allument (Thomas, 2026-12-14). */
+  private lightTrialTorches(): void {
+    const dark = this.torches.filter((t) => t.trial && t.lit === false);
+    if (dark.length === 0) return;
+    for (const e of this.enigmas()) {
+      const h = e.hall ?? e.room;
+      if (!this.inRect(this.hero, h)) continue;
+      const mine = dark.filter((t) => this.inRect({ x: t.x + t.faceX, y: t.y + t.faceY }, h));
+      if (mine.length === 0) continue;
+      for (const t of mine) t.lit = true;
+      this.refreshLight();
+      this.updateVision();
+      this.events.push({ type: "trialTorches", x: h.x + Math.floor(h.w / 2), y: h.y + Math.floor(h.h / 2), torches: mine.map((t) => ({ x: t.x, y: t.y })) });
+    }
   }
 
   /** Porte arrachée (ses éclats sont au sol) : ouverte pour toujours. */
@@ -12612,7 +12669,8 @@ export class Game {
     if (byHero && !monster.boss && itemChance > 0 && this.rng.chance(itemChance)) {
       const roll = this.rng.next();
       const rarity = roll < 0.72 ? "common" : roll < 0.95 ? "uncommon" : "rare";
-      const keep = (k: string, id: string) => (k === "use" && !(ITEMS[id as ItemId] as ItemDef).heal) || k === "ammo";
+      // Ni nourriture (la section 2 en a assez), ni potion (il y en avait trop : Thomas, 2026-12-14).
+      const keep = (k: string, id: string) => (k === "use" && !(ITEMS[id as ItemId] as ItemDef).heal && !id.startsWith("potion_")) || k === "ammo";
       const pool = lootPool(this.depth, keep, rarity);
       const list = pool.length > 0 ? pool : lootPool(this.depth, keep);
       if (list.length > 0) {
@@ -12784,7 +12842,11 @@ export class Game {
 
     // Flèche sans fin : elle ne se ramasse pas (le tirage a lieu quand même : le hasard des combats ne change pas).
     // La flèche enflammée se consume : elle ne se ramasse jamais.
-    const kept = this.rng.chance(keepChance) && !endless && !(ITEMS[ammo] as ItemDef).ignites;
+    const keptRoll = this.rng.chance(keepChance);
+    const kept = keptRoll && !endless && !(ITEMS[ammo] as ItemDef).ignites;
+    // Flèche sans fin de l'Elfe (Thomas, 2026-12-14 : « elles se détruisent forcément ») : quand le tirage l'aurait
+    // gardée entière, elle reste plantée, entière, puis s'efface ; sinon elle se brise comme les autres.
+    const intactEndless = keptRoll && endless;
     // Ratée ET brisée (Thomas, 2026-11-16 : « remets certaines flèches manquées qui rebondissent derrière l'ennemi, mais
     // seulement celles qui se brisent ») : elle file plus loin derrière lui, et peut rebondir sur un mur. Celle qui
     // reste entière tombe juste derrière (on n'a pas à courir après).
@@ -12814,7 +12876,7 @@ export class Game {
       }
     }
     if (kept) this.dropItem(landing.x, landing.y, ammo, 1, stone ? undefined : angle);
-    else if (!stone && !endless) this.debris.push({ x: landing.x, y: landing.y, angle, until: this.turn + RULES.brokenArrowTurns, javelin });
+    else if (!stone) this.debris.push({ x: landing.x, y: landing.y, angle, until: this.turn + RULES.brokenArrowTurns, javelin, intact: intactEndless || undefined });
     this.events.push({ type: "arrow", endless: endless || undefined, fromX: origin.x, fromY: origin.y, x: ricochet ? ricochet.from.x : landing.x, y: ricochet ? ricochet.from.y : landing.y, via, hit, kept: kept && !ricochet, javelin, stone, ammo, arrowKind: ARROW_KIND[ammo] });
     // Une flèche qui tombe sur une vesse-de-loup la crève (on peut les faire éclater de loin).
     const puffHit = this.puffballAt(landing.x, landing.y) ?? (via ? this.puffballAt(via.x, via.y) : null);

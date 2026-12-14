@@ -23,7 +23,7 @@ export const CODEX_ITEM_GROUPS: [string, ItemDef["kind"][]][] = [
 /** Personnages (non hostiles) : découverts quand on les voit. `id` : celui de la partie (PNJ de quête) ou un nom à part. */
 export const CODEX_PEOPLE: { id: string; name: string; color: string; description: string }[] = [
   { id: "gluck", name: "Gluck", color: "#e6dcc0", description: "Un Kobold déserteur, pâle et peureux, qui ne pense qu'aux pommes. Selon ce qu'on lui dit, il vend, il donne, il investit, ou il confie une tâche." },
-  { id: "soeur", name: "Sœur Osseuse", color: "#f4f7ff", description: "Une nonne squelette très digne, qui ne sait pas qu'elle est morte. Les Kobolds lui ont volé sa cloche, celle qui réveillait Leutenheim. Elle bénit, ou elle maudit." },
+  { id: "soeur", name: "Sœur Osseuse", color: "#f4f7ff", description: "Une nonne squelette très digne, qui ne sait pas qu'elle est morte. Les Kobolds lui ont volé sa cloche. Elle bénit, ou elle maudit." },
   { id: "krik", name: "Krik", color: "#b48ce0", description: "Un Kobold qui ne peut plus mentir depuis une expérience ratée. Il a trahi les siens et revend leur butin." },
   { id: "grum", name: "Grum", color: "#f0d678", description: "Le Kobold fermier, chapeau de paille et salopette. Il ne parle qu'à ceux qui ne marchent pas dans son pré. Sa poule pond de l'or." },
   { id: "morillon", name: "Morillon", color: "#6a8698", description: "Un vieux Kobold cueilleur, masque de toile et hotte d'osier. Il fait pousser des morilles dans les caves de la section 2 et n'aime pas qu'on marche sur ses rangs." },

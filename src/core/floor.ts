@@ -309,12 +309,14 @@ export interface Debris {
   until: number;
   /** Une javeline brisée (Thomas, 2026-11-12 : « une javeline brisée, ce n'est pas une flèche brisée »). */
   javelin?: boolean;
+  /** Flèche sans fin de l'Elfe restée entière : plantée au sol, puis elle s'efface (on ne la ramasse pas). */
+  intact?: boolean;
 }
 
 /** Un objet posé au sol. */
 /** Taches au sol : sang (rouge héros, jaune Kobolds, noir araignées ; vert des anciennes sauvegardes), SUIE du feu,
  *  flaques de potion (Thomas, 2026-11-12). */
-export type StainColor = "red" | "green" | "yellow" | "black" | "soot" | "eclatsBois" | "eclatsFer" | "pYouth" | "pPoison" | "pHaste" | "pFire" | "pUrchin" | "pStone" | "pDiscord" | "pGrow" | "pSlip";
+export type StainColor = "red" | "green" | "yellow" | "black" | "soot" | "eclatsBois" | "eclatsFer" | "pYouth" | "pPoison" | "pHaste" | "pFire" | "pUrchin" | "pStone" | "pDiscord" | "pGrow" | "pSlip" | "pFrost";
 
 export interface BloodStain {
   x: number;
@@ -567,8 +569,11 @@ export function rollLoot(rng: Rng, depth: number): { item: ItemId; count: number
   // (son étage minimal y est) sort quatre fois moins souvent ; une section future est déjà exclue par `minDepth`.
   const section = sectionOf(depth);
   // `weight` : un objet qui sort un peu plus souvent que les autres (la torche : Thomas, 2026-11-17).
+  // Moins de potions (Thomas, 2026-12-14 : « étage 7, j'ai pratiquement toutes les potions, c'est trop »).
   const weight = (l: (typeof pool)[number]): number =>
-    (l.weight ?? 1) * (l.item !== "gold" && GEAR_KINDS.has((ITEMS[l.item] as { kind: string }).kind) && sectionOf(l.minDepth ?? 1) < section ? RULES.pastSectionGearWeight : 1);
+    (l.weight ?? 1) *
+    (l.item.startsWith("potion_") ? RULES.potionLootWeight : 1) *
+    (l.item !== "gold" && GEAR_KINDS.has((ITEMS[l.item] as { kind: string }).kind) && sectionOf(l.minDepth ?? 1) < section ? RULES.pastSectionGearWeight : 1);
   let roll2 = rng.next() * pool.reduce((sum, l) => sum + weight(l), 0);
   const pick = pool.find((l) => (roll2 -= weight(l)) < 0) ?? pool[pool.length - 1];
   // Très rare (nœud papillon) : il ne sort qu'une fois sur `odds`, sinon de l'or.

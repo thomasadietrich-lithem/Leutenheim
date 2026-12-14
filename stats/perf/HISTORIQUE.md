@@ -154,3 +154,4 @@ Image moyenne en ms (processeur ×4, 412 × 915, densité 3, salle d'essai) ; pl
 | 2026-12-14_21h52 | f1ffce5 | 31.2 | 29.6 | 28.4 | 21.3 | 18.4 | 22.3 | 2.81 | 0.9 | Taches de sang : plus de taches d'écran, de vraies taches de la partie (sous la victime, derrière, en biais) |
 | 2026-12-14_22h08 | 2add9f6 | 25.1 | 25.5 | 26.6 | 33.1 | 22.8 | 18.5 | 2.89 | 0.89 | Zoom par paliers (décor peint une fois à 16 px, agrandi ×k), portes arrachées, sang qui ne change plus de forme |
 | 2026-12-14_22h14 | df03402 | 25.2 | 21.4 | 21.2 | 31.4 | 20.5 | 17.5 | 2.61 | 0.83 | Taches de sang en gouttes fines (giclures dessinées, gardées) |
+| 2026-12-14_22h37 | 519a92f | 22.4 | 19.7 | 19.6 | 27.2 | 22.8 | 18.3 | 2.46 | 0.82 | Lot du 14/12 soir : torches des épreuves, « ! » des PNJ, bénédictions animées, cheminée en image fixe, nouvelle histoire des poules |

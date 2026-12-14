@@ -14,7 +14,7 @@ import { expectedDamagePerTurn, type AttackResult } from "./core/combat";
 import { DoorAction, Game, GameEvent, GluckResult, NpcId } from "./core/game";
 import { SOEUR_PALETTE, SOEUR_SPRITE } from "./render/sprites/soeur";
 import { CLASSES, ClassDef } from "./data/classes";
-import { INTRO_LINES, introLines, SECTION_LINES } from "./data/intro";
+import { INTRO_LINES, introLines, SECTION_LINES, VOLUNTEER_REASONS } from "./data/intro";
 import { ITEMS, ItemDef, ItemId, KIND_LABELS, RARITY_COLORS, RARITY_LABELS, Slot, SLOTS, UNARMORED_AC } from "./data/items";
 import { MONSTERS, MonsterDef } from "./data/monsters";
 import { RACES, RaceDef } from "./data/races";
@@ -666,6 +666,7 @@ function launchArrow(e: GameEvent | undefined): void {
     return;
   }
   renderer.heroShoots(aim.x - e.fromX, aim.y - e.fromY);
+  lastShot = e.javelin ? "javelin" : e.stone ? "stone" : "arrow";
   if (e.via) {
     // Elle heurte l'obstacle, puis retombe en tournoyant.
     renderer.addProjectile(e.fromX, e.fromY, e.via.x, e.via.y, 0, false, !!e.stone, !!e.javelin, e.arrowKind);
@@ -817,9 +818,15 @@ function reveal(e: GameEvent): void {
     const weighty = !!meleeDef && meleeDef.speed === "slow";
     if (r.hit && r.damage > 0) {
       const scale = IMPACT_SCALE[options.impact];
-      const stop = r.critical ? HIT_STOP_MS : weighty ? 80 : e.ranged ? 30 : foe ? 40 : 55;
+      // ARMES DE JET (Thomas, 2026-12-14 : « améliore l'impact des armes de jet ») : la javeline cloue (arrêt plus long,
+      // gros recul, l'écran cogne), la pierre assomme (recul sec, poussière), la flèche se plante (éclat net).
+      const shot = !foe && e.ranged ? lastShot : null;
+      const stop = r.critical ? HIT_STOP_MS : weighty ? 80 : shot === "javelin" ? 85 : shot === "stone" ? 65 : e.ranged ? 45 : foe ? 40 : 55;
       hitStop = Math.max(hitStop, stop * scale);
-      const power = e.ranged ? 0.6 : r.critical ? 1.8 : weighty ? 1.4 : 1;
+      const power = r.critical ? 1.8 : shot === "javelin" ? 1.6 : shot === "stone" ? 1.3 : e.ranged ? 0.9 : weighty ? 1.4 : 1;
+      if (shot === "javelin") renderer.shake(0.45 * scale);
+      if (shot === "stone") renderer.addDust(e.target.x, e.target.y);
+      if (shot) sfx.play(shot === "stone" ? "thud" : "knock");
       renderer.addImpact(e.target.id, e.attacker.x, e.attacker.y, e.target.x, e.target.y, power, foe ? "#ffb0a0" : r.critical ? "#ffd75e" : "#ffffff");
     }
     // Gros coup encaissé : l'écran tremble.
@@ -842,6 +849,12 @@ function reveal(e: GameEvent): void {
     const melee = !foe && !e.ranged ? game.weapon("melee") : undefined;
     const heavy = !!melee && melee.speed === "slow";
     sfx.play(r.critical ? "crit" : r.hit ? (foe ? "hurt" : heavy ? "heavy" : "hit") : deflected ? "spark" : "miss");
+  } else if (e.type === "trialTorches") {
+    // Les torches de la salle à épreuve prennent l'une après l'autre.
+    e.torches.forEach((t, i) => window.setTimeout(() => {
+      renderer.addSparks(t.x, t.y, t.x, t.y);
+      sfx.play("whoosh");
+    }, i * 220));
   } else if (e.type === "doorSplinter") {
     // La porte vole en éclats (combat dans l'encadrement, ou porte enfoncée).
     renderer.addDoorBurst(e.x, e.y, e.iron ? "iron" : "wood");
@@ -873,7 +886,7 @@ function reveal(e: GameEvent): void {
     // On voit la fiole voler, puis éclater au sol (Thomas, 2026-11-12).
     renderer.addHop(e.item, e.fromX, e.fromY, e.x, e.y, true);
     // Le feu ou le gaz n'apparaît qu'à l'éclatement (Thomas, 2026-11-12) ; le poison fait une grosse bouffée verte.
-    renderer.holdEffects(e.cells, THROW_LAND_MS);
+    renderer.holdEffects(e.cells, THROW_LAND_MS, e);
     window.setTimeout(() => {
       renderer.addSplash(e.x, e.y, POTION_SHADES[e.potion] ?? POTION_SHADES.fire);
       sfx.play("glass");
@@ -1049,6 +1062,18 @@ function reveal(e: GameEvent): void {
     const [text, color, sound] = words[e.what];
     renderer.addFloatingText(e.x, e.y, text, color);
     sfx.play(sound as Parameters<typeof sfx.play>[0]);
+    // LA SOLUTION SE SENT (Thomas, 2026-12-14 : « quand on réalise la solution d'une salle, on doit s'en rendre compte ») :
+    // la clef apparaît ou la herse se lève : gerbe dorée, petite secousse, la fanfare, et une ligne au journal.
+    if (e.what === "key" || e.what === "gate" || e.what === "opened") {
+      renderer.addDoorBurst(e.x, e.y, "lock");
+      renderer.addNoise(e.x, e.y, 10);
+      renderer.shake(0.5);
+      window.setTimeout(() => sfx.play("victory"), 250);
+      const done = e.what === "opened";
+      renderer.addFloatingText(e.x, e.y, done ? "Épreuve vaincue !" : "Épreuve réussie !", "#ffd75e");
+      logLines.push(done ? "Épreuve vaincue : le coffre est à vous." : "Épreuve réussie : le chemin du coffre est ouvert.");
+      renderLog();
+    }
   } else if (e.type === "iceSlide") {
     renderer.addFloatingText(e.x, e.y, "Glisse… Boum !", "#bfe6ff");
     sfx.play("thud");
@@ -1124,7 +1149,7 @@ function reveal(e: GameEvent): void {
       game.bossLayout()?.kind === "pretresse"
         ? "Un coffre doré luit au pied du socle. L'escalier, derrière, termine l'aperçu de l'Ossuaire."
         : game.bossLayout()?.kind === "carillon"
-        ? "Le Carillon s'effondre. Ce n'était pas la cloche : celle de Leutenheim sonne plus bas encore. Un coffre doré luit à côté de lui ; l'escalier, derrière, termine la démo."
+        ? "Le Carillon s'effondre. Le silence revient… et dessous, ça gratte toujours. Un coffre doré luit à côté de lui ; l'escalier est derrière."
         : "Un coffre doré luit là où la Tisseuse est tombée. La toile de l'escalier se déchire : il mène plus bas.",
     );
     renderLog();
@@ -1686,6 +1711,8 @@ let lastKill: { x: number; y: number } | null = null;
  */
 const HIT_STOP_MS = 110;
 let hitStop = 0;
+/** Le dernier projectile lancé par le héros : son impact en dépend. */
+let lastShot: "javelin" | "stone" | "arrow" | null = null;
 const lastBlowFrom = new Map<number, { x: number; y: number }>();
 let fight: { on: boolean; hpAtStart: number; lowest: number; kills: number; melee: boolean; calmMs: number } = { on: false, hpAtStart: 0, lowest: 0, kills: 0, melee: false, calmMs: 0 };
 let snoreDebt = 0;
@@ -2065,7 +2092,25 @@ function advanceCues(dt: number): void {
   }
 }
 
+/** Les bénédictions du héros au dernier coup d'œil : une qui apparaît (ou se renouvelle) a droit à son animation. */
+let blessSeen: { game: Game; bless: number; protect: number; clarity: boolean; curse: boolean; luck: number } | null = null;
+function watchBlessings(): void {
+  const now = { game, bless: game.blessTurns, protect: game.protectTurns, clarity: game.clarityActive(), curse: game.curseActive(), luck: game.luck };
+  const was = blessSeen;
+  blessSeen = now;
+  if (!was || was.game !== game) return;
+  // Une couleur par bénédiction (Thomas, 2026-12-14 : « une animation sur toutes les bénédictions du jeu »).
+  const colors: string[] = [];
+  if (now.bless > was.bless) colors.push("#ffd75e");
+  if (now.protect > was.protect) colors.push("#e6dcc0");
+  if (now.clarity && !was.clarity) colors.push("#8fd0f0");
+  if (now.curse && !was.curse) colors.push("#c07ae0");
+  if (now.luck > was.luck) colors.push("#7fe08a");
+  colors.forEach((c, i) => window.setTimeout(() => renderer.addBlessing(game.hero.x, game.hero.y, c), 250 + i * 350));
+}
+
 function collectEvents(): void {
+  watchBlessings();
   trackEvents(game.events);
   settleGrave();
   // Le lancer d'abord : ce qu'il provoque (gel, feu…) est parfois noté avant lui par le moteur ; à l'écran, la fiole
@@ -2087,7 +2132,7 @@ function collectEvents(): void {
       stepMs = Math.max(stepMs, THROW_LAND_MS + COMBAT_STEP_MS);
       const around: { x: number; y: number }[] = [];
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) around.push({ x: e.x + dx, y: e.y + dy });
-      renderer.holdEffects(around, THROW_LAND_MS);
+      renderer.holdEffects(around, THROW_LAND_MS, e);
     }
     queue.push(e);
   }
@@ -2824,6 +2869,8 @@ const POTION_SHADES: Record<string, string[]> = {
   youth: ["#ffe27a", "#f0c050", "#fff6c8"],
   poison: ["#5cc860", "#b8e05a", "#2e7a38"],
   haste: ["#6ad0ff", "#4a8fd0", "#cfeeff"],
+  // Gel : givre blanc et bleu très pâle, à côté du bleu vif de la vitesse (Thomas, 2026-12-14).
+  frost: ["#e8f4ff", "#9fd0f4", "#ffffff"],
   fire: ["#ff9a3a", "#e8782a", "#ffd84a"],
   smoke: ["#c3cbe0", "#7f88a6", "#e8ecf4"],
   // Toutes les potions éclatent de leur couleur (Thomas, 2026-11-13 : « vérifie l'éclatement sur toutes »).
@@ -4093,7 +4140,7 @@ function renderCodex(): void {
   if (codexTab === "objets") {
     const groups = CODEX_ITEM_GROUPS;
     for (const [title, kinds] of groups) {
-      const all = (Object.values(ITEMS) as ItemDef[]).filter((d) => kinds.includes(d.kind));
+      const all = (Object.values(ITEMS) as ItemDef[]).filter((d) => kinds.includes(d.kind) && !d.retired);
       const cards = all
         .filter((d) => codex.has(d.id))
         .map((def) => {
@@ -4528,8 +4575,30 @@ button("new-start", () => {
   newRun();
   started = true;
   showScreen(null);
-  showIntro(introLines(game.race.id));
+  showIntro(introLines(game.race.id, volunteerReason()));
 });
+
+/**
+ * Pourquoi le héros n'a pas reculé (Thomas, 2026-12-14) : tirée côté écran, hors du hasard de la partie (même graine,
+ * même partie), et jamais deux fois de suite la même.
+ */
+function volunteerReason(): string {
+  const KEY = "leutenheim.lastReason";
+  let last = -1;
+  try {
+    last = Number(localStorage.getItem(KEY) ?? -1);
+  } catch {
+    /* stockage indisponible */
+  }
+  let i = Math.floor(Math.random() * VOLUNTEER_REASONS.length);
+  if (i === last) i = (i + 1 + Math.floor(Math.random() * (VOLUNTEER_REASONS.length - 1))) % VOLUNTEER_REASONS.length;
+  try {
+    localStorage.setItem(KEY, String(i));
+  } catch {
+    /* stockage indisponible */
+  }
+  return VOLUNTEER_REASONS[i];
+}
 
 /** Le synopsis (Thomas, 2026-11-13), au début de chaque nouvelle partie : une ligne toutes les 0,7 s (« accélère »). */
 const INTRO_STEP_S = 0.7;

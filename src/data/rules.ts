@@ -391,6 +391,8 @@ export const RULES = {
   chickenExtraChance: 0.35,
   /** Le trou aux poulets (une fois par section, sections 1 et 2) : tours de course avant la chute une fois vus. */
   chickenRingTurns: 4,
+  /** Le trou aux poulets : retiré (Thomas, 2026-12-14). */
+  chickenRingEnabled: false,
   /** Porte du Kobold qui compte (Thomas, 2026-11-12) : il dit son nombre une fois par tour (« 17… 17… 17… », un à la
    *  fois) quand le héros est à tant de cases ou moins ; son nombre de départ ; le doigt dans l'œil fait tant de dégâts. */
   counterHearing: 5,
@@ -473,6 +475,8 @@ export const RULES = {
   torchRadius: 6,
   /** Torche posée au sol : petite lueur. */
   groundTorchRadius: 3,
+  /** Poids des potions dans le butin (Thomas, 2026-12-14 : trop de potions vers l'étage 7) : 1 → 0,55. */
+  potionLootWeight: 0.55,
   /** Vitesse d'attaque : durée d'une attaque lente et d'une attaque rapide, en tours (C). */
   slowAttackTurns: 1.5,
   // ---- Points, voies et potions (2026-11-11) : valeurs proposées par Claude, validées par « Ok. Tout ». ----

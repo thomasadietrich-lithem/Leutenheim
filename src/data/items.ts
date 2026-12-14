@@ -23,6 +23,8 @@ export interface ItemDef {
   kind: Slot | "ammo" | "key" | "gold" | "use" | "gem" | "quest";
   /** Une phrase de description, affichée sur la fiche de l'objet. */
   description: string;
+  /** Retiré du jeu (gardé pour les vieilles sauvegardes) : absent de l'encyclopédie et de la salle d'essai. */
+  retired?: boolean;
   /** Place occupée dans le sac, en cases (largeur × hauteur). */
   w: number;
   h: number;
@@ -347,8 +349,8 @@ export const ITEMS = {
   morille: { id: "morille", name: "Morille", kind: "use", description: "Une morille de chez Morillon, très parfumée. Rend 9 PV.", w: 1, h: 1, maxStack: 5, rarity: "common", heal: 9 },
   // L'Elfe part avec deux pains elfiques (Thomas, 2026-11-17 : « du Lembas +3, ×2 » ; nom propre au jeu).
   pain_elfique: { id: "pain_elfique", name: "Pain elfique", kind: "use", description: "Une galette dorée dans une feuille qui ne fane pas. Rend 3 PV.", w: 1, h: 1, maxStack: 5, rarity: "common", heal: 3 },
-  // L'omelette du trou aux poulets (Thomas, 2026-11-24 : « si on fouille le trou, on trouve une omelette »).
-  omelette: { id: "omelette", name: "Omelette", kind: "use", description: "Trois œufs tombés au bon endroit. Encore chaude. Rend 12 PV.", w: 1, h: 1, maxStack: 1, rarity: "uncommon", heal: 12 },
+  // L'omelette du trou aux poulets — retirée avec le trou (Thomas, 2026-12-14).
+  omelette: { id: "omelette", retired: true, name: "Omelette", kind: "use", description: "Trois œufs tombés au bon endroit. Encore chaude. Rend 12 PV.", w: 1, h: 1, maxStack: 1, rarity: "uncommon", heal: 12 },
   pomme: { id: "pomme", name: "Pomme", kind: "use", description: "Croquante. Rend 5 PV.", w: 1, h: 1, maxStack: 5, rarity: "common", heal: 5 },
   torche: {
     id: "torche",
@@ -664,7 +666,7 @@ export const ITEMS = {
   flute_pan: { id: "flute_pan", name: "Flûte de pan", kind: "artifact", description: "Quelques roseaux liés ensemble. En combat, il arrive qu'un air doux endorme l'ennemi le plus proche.", w: 1, h: 1, maxStack: 1, rarity: "uncommon" },
   // Thomas, 2026-11-13 : potions de pierre et de discorde.
   potion_pierre: { id: "potion_pierre", name: "Potion de pierre", kind: "use", description: "Grise et lourde. Bue, vous devenez statue pour 10 tours : rien ne vous blesse, les monstres vous oublient, mais vous ne pouvez rien faire. Lancée, elle pétrifie le monstre touché pour 10 tours. Il fait un bon abri.", w: 1, h: 1, maxStack: 3, rarity: "uncommon", potion: "stone", throwRange: 5, drinkWarning: "Vous serez une statue pendant 10 tours, sans pouvoir rien faire." },
-  potion_gel: { id: "potion_gel", name: "Potion de gel", kind: "use", description: "Bleu pâle, froide à travers le verre. Lancée, elle gèle une croix de cinq cases : les monstres pris restent figés 3 tours et le feu s'éteint. Bue, elle gèle tout ce qui vous touche.", w: 1, h: 1, maxStack: 3, rarity: "uncommon", potion: "frost", throwRange: 5 },
+  potion_gel: { id: "potion_gel", name: "Potion de gel", kind: "use", description: "Blanche et givrée, froide à travers le verre. Lancée, elle gèle une croix de cinq cases : les monstres pris restent figés 3 tours et le feu s'éteint. Bue, elle gèle tout ce qui vous touche.", w: 1, h: 1, maxStack: 3, rarity: "uncommon", potion: "frost", throwRange: 5 },
   potion_discorde: { id: "potion_discorde", name: "Potion de discorde", kind: "use", description: "Rose et pétillante. À lancer : les monstres sur la case et autour se battent entre eux.", w: 1, h: 1, maxStack: 3, rarity: "uncommon", potion: "discord", throwRange: 5 },
   // Thomas, 2026-11-13 : potion d'agrandissement (« comme dans BG3 ») et potion glissante.
   potion_geant: { id: "potion_geant", name: "Potion de géant", kind: "use", description: "Violette et bouillonnante. Bue, vous doublez de taille pour 8 tours et vos coups font deux fois plus mal, mais vous ne passez plus les portes. Lancée, c'est le monstre touché qui grandit, boss compris.", w: 1, h: 1, maxStack: 3, rarity: "uncommon", potion: "grow", throwRange: 5, drinkWarning: "Pendant 8 tours, vous ne passerez plus les portes." },

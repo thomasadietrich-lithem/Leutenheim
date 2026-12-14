@@ -463,7 +463,8 @@ function groundImageInner(
       const px = ox + i;
       const py = oy + j;
       let c = style === "champi" ? cobbles(px, py, burnt) : style === "morilles" ? packedEarth(px, py) : style === "sculpture" ? darkSlabs(px, py) : style === "champiFelt" ? felt(px, py) : style === "kitchen" ? kitchenTiles(px, py) : style === "torture" ? tortureFloor(px, py) : style === "forge" ? forgeFloor(px, py) : style === "bath" ? bathTiles(px, py) : style === "prison" ? prisonTiles(px, py) : style === "epreuve" ? trialSlabs(px, py) : style === "snow" ? snowFloor(px, py) : floorB(px, py);
-      if (motif) c = engrave(motif, px, py, c);
+      // Pas de gravure sur les dalles particulières (cuisine, bains, prison, forge, épreuve…) : Thomas, 2026-12-14.
+      if (motif && (!style || style === "champi" || style === "morilles")) c = engrave(motif, px, py, c);
       if (gravel.length > 0 && gravelEdge(px, py) > 0.5) c = scale(c, 0.8);
       pixels.push(c);
     }

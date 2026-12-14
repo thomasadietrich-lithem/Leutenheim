@@ -2219,6 +2219,7 @@ test("salle d'essai v21 : HUB, six directions, tout accessible, écriteaux, armu
     // La fiole de fumée n'est plus donnée nulle part (remplacée par le brouillard, Thomas 2026-11-27) : pas dans l'armurerie.
     const areas = game.areas();
     for (const id of Object.keys(ITEMS)) {
+      if ((ITEMS as Record<string, { retired?: boolean }>)[id].retired) continue;
       if (["sac_pommes", "magot_krik", "robe", "clef", "clef_argent", "marmite", "louche", "corde", "poule_or", "gobelet", "potion_fumee", "os_crane", "os_femur", "os_main", "vase_chacal", "vase_faucon", "vase_babouin", "vase_serpent", "champi_azur", "champi_rubis", "champi_dore", "pelle", "soupe_boletus"].includes(id)) continue;
       assert.ok(game.ground.some((g) => g.item === id && areas.some((a) => g.x >= a.x && g.x < a.x + a.w && g.y >= a.y && g.y < a.y + a.h)), `${id} hors des zones`);
     }
@@ -3521,7 +3522,8 @@ test("feu : une toile d'araignée flambe et laisse de la cendre ; tonneaux et ca
   assert.ok(game.throwPotion(uid, web.x + 1, web.y + 1), String(game.throwRefusal(uid, web.x + 1, web.y + 1)));
   game.tick();
   assert.ok(!game.furnitureList().includes(web), "la toile a brûlé");
-  assert.ok(game.furnitureList().some((f) => f.kind === "ashes1" && f.x === web.x && f.y === web.y), "il en reste de la cendre");
+  // Une toile ne laisse qu'une traînée de suie, pas un tas de cendre (Thomas, 2026-12-14).
+  assert.ok(game.bloodStains().some((s) => s.color === "soot" && s.x === web.x && s.y === web.y), "il en reste de la suie");
 });
 
 test("salle d'essai : cuisine, salle de prière et salle de torture, avec tous leurs meubles", () => {
@@ -7567,29 +7569,9 @@ test("Le trou aux poulets (2026-11-24) : vus, ils tombent ; fouillé, une omelet
       if (game.chicken()) chickens++;
     }
   }
-  assert.ok(rings >= 5 && rings <= 10, `${rings} trous sur ${floors} étages (un par section)`);
+  // Le trou est retiré (Thomas, 2026-12-14).
+  assert.equal(rings, 0, `${rings} trous sur ${floors} étages : le trou est retiré`);
   assert.ok(chickens >= 8, `${chickens} poulets fous sur ${floors} étages`);
-  // Un trou : on le voit, ils tombent ; on fouille, l'omelette.
-  for (let seed = 1; seed <= 60; seed++) {
-    const game = new Game(seed * 89);
-    const r = game.chickenRing();
-    if (!r) continue;
-    game.monsters.splice(0);
-    const hole = { x: r.x, y: r.y };
-    game.hero.x = game.hero.fromX = hole.x;
-    game.hero.y = game.hero.fromY = hole.y + 1;
-    for (let i = 0; i < RULES.chickenRingTurns + 2; i++) {
-      game.wait();
-      game.tick();
-    }
-    assert.ok(game.chickenRing()!.fallen, "tombés");
-    game.events.length = 0;
-    assert.ok(game.setDestination(hole.x, hole.y, true));
-    game.tick();
-    assert.ok(game.ground.some((g) => g.item === "omelette"), "l'omelette");
-    return;
-  }
-  assert.fail("aucun trou aux poulets");
 });
 
 test("Boss 3 (2026-11-24) : la Prêtresse ne monte jamais sur le héros ; le bras du Colosse balaie et jette à terre", () => {

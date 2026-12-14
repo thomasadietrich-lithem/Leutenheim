@@ -11,6 +11,8 @@ export interface LightSource extends Point {
   /** Lanterne sur poteau (section 4, le Gouffre) : posée au sol, sans mur ; elle éclaire tout autour. */
   lantern?: boolean;
   lit?: boolean;
+  /** Torche d'une salle à épreuve : éteinte, elle s'allume quand le héros entre dans la salle (2026-12-14). */
+  trial?: boolean;
   /** La salle de la torche : elle n'éclaire qu'elle (et ses murs), jamais de l'autre côté d'un mur ou d'une porte. */
   area?: { x: number; y: number; w: number; h: number };
 }

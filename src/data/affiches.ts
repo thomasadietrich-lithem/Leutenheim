@@ -21,6 +21,10 @@ export const AFFICHES: readonly { art: "afficheAvis" | "afficheTexte" | "affiche
   { art: "afficheTexte", text: "« Avis aux Kobolds : il est interdit de vendre des cuisses de poulet dans l'enceinte du temple. Même grillées. SURTOUT grillées. »" },
   { art: "afficheDechiree", text: "« Prophétie : quand trois poulets tourneront en rond autour d'un trou, le monde… » (Quelqu'un a dessiné une omelette par-dessus.)" },
   { art: "afficheTexte", text: "« Objets trouvés : une plume dorée, un dé à vingt faces, un aventurier (endormi). Réclamer auprès du sergent. »" },
+  // Nouvelle histoire : ça gratte, les poules descendent (Thomas, 2026-12-14, validé).
+  { art: "afficheAvis", text: "« AVIS : des poules de la surface arrivent chaque nuit. Les accueillir dignement. Ne pas les manger. Signé : le sergent, qui a dit NE PAS. »" },
+  { art: "afficheTexte", text: "« Le Fugitif a encore été entendu, plus bas. Il gratte. Que personne ne gratte en retour. »" },
+  { art: "afficheDechiree", text: "« …et la nuit, quand ça gratte, toute poule qui l'entend se lève et descend. Nul ne sait pourquoi. Le Grand Caqueteur dit que… » (La suite est arrachée.)" },
 ];
 
 /** Combien d'affiches par étage (au plus ; il faut un mur du haut libre). */

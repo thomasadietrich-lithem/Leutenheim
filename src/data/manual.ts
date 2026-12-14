@@ -90,7 +90,7 @@ export const MANUAL: ManualSection[] = [
     entries: [
       { title: "Le bruit", lines: ["Une porte enfoncée, le gravier, l'eau, les combats."] },
       { title: "Les paliers", lines: ["La cloche sonne à chaque palier.", "À Agité puis Alerte, des renforts arrivent, de plus en plus vite.", "À Traque, tout l'étage sait où vous êtes."] },
-      { title: "La cloche d'alarme", lines: ["Sur certains étages, une cloche à vache sur son support (pas celle de Leutenheim). Si vous la sonnez, l'alerte monte d'un palier et les monstres des environs accourent."] },
+      { title: "La cloche d'alarme", lines: ["Sur certains étages, une cloche à vache sur son support. Si vous la sonnez, l'alerte monte d'un palier et les monstres des environs accourent."] },
       { title: "Toucher la cloche du haut", lines: ["Elle explique ce que fait le palier en cours."] },
     ],
   },

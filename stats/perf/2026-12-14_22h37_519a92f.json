@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-14T22:37:01.548Z",
+ "commit": "519a92f",
+ "note": "Lot du 14/12 soir : torches des épreuves, « ! » des PNJ, bénédictions animées, cheminée en image fixe, nouvelle histoire des poules",
+ "logic": {
+  "tickMs": 2.46,
+  "lightMs": 0.82,
+  "visionMs": 0.27
+ },
+ "scenes": {
+  "immobile": {
+   "n": 110,
+   "avg": 22.4,
+   "p95": 33.4,
+   "max": 50,
+   "fps": 45,
+   "js": 12
+  },
+  "marche": {
+   "n": 254,
+   "avg": 19.7,
+   "p95": 33.3,
+   "max": 33.4,
+   "fps": 51,
+   "js": 8
+  },
+  "retour": {
+   "n": 255,
+   "avg": 19.6,
+   "p95": 33.4,
+   "max": 50,
+   "fps": 51,
+   "js": 9
+  },
+  "zoom": {
+   "n": 109,
+   "avg": 27.2,
+   "p95": 50,
+   "max": 50.1,
+   "fps": 37,
+   "js": 10
+  },
+  "combat": {
+   "n": 178,
+   "avg": 22.8,
+   "p95": 33.4,
+   "max": 116.7,
+   "fps": 44,
+   "js": 23
+  },
+  "donjon": {
+   "n": 273,
+   "avg": 18.3,
+   "p95": 33.3,
+   "max": 50.1,
+   "fps": 55,
+   "js": 24
+  }
+ },
+ "errors": []
+}

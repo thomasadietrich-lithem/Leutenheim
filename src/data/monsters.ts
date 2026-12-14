@@ -449,7 +449,7 @@ export const MONSTERS = {
     id: "carillon",
     name: "le Carillon",
     family: "champignons",
-    description: "Un coprin géant qui pend de la voûte, la tête en bas, le chapeau en forme de cloche. C'est lui qui sonnait. Tous les huit tours, son battant frappe et l'onde renverse tous ceux qui ne sont pas à l'abri. Entre deux, il fait pleuvoir de l'encre sur les cases marquées d'une ombre et crache sur ceux qu'il voit. Derrière une souche, on ne craint rien.",
+    description: "Un coprin géant qui pend de la voûte, la tête en bas, le chapeau en forme de cloche. Il sonne comme une vraie. Tous les huit tours, son battant frappe et l'onde renverse tous ceux qui ne sont pas à l'abri. Entre deux, il fait pleuvoir de l'encre sur les cases marquées d'une ombre et crache sur ceux qu'il voit. Derrière une souche, on ne craint rien.",
     hp: 120,
     armorClass: 12,
     attackBonus: 5,

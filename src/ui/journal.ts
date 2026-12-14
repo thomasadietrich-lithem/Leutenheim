@@ -140,13 +140,13 @@ export function describe(e: GameEvent, ctx: JournalContext): string | null {
       return `Derrière la porte, un petit Kobold, le doigt encore en l'air, vous regarde : « …${e.n} ? »`;
     case "bell": {
       // La cloche d'alarme : on se moque gentiment du héros (Thomas, 2026-11-12). Depuis le synopsis (2026-11-13) : ce
-      // n'est PAS la cloche volée de Leutenheim, juste une cloche à vache. Mais elle réveille quand même tout l'étage.
+      // n'est qu'une cloche à vache (Thomas, 2026-12-14 : la cloche volée n'est plus l'histoire). Mais elle réveille quand même tout l'étage.
       const first = [
-        "CLONC ! Ce n'est pas la cloche de Leutenheim : c'est une cloche à vache. Tout l'étage vous a quand même entendu.",
-        "CLONC ! Fausse joie : une cloche à vache. Les Kobolds, eux, ont bien entendu.",
+        "CLONC ! Une cloche à vache. Tout l'étage vous a entendu.",
+        "CLONC ! Une cloche à vache, sans la vache. Les Kobolds, eux, ont bien entendu.",
       ];
       const again = [
-        "CLONC ! Toujours pas la bonne cloche.",
+        "CLONC ! Quelque part, une poule se réveille en sursaut.",
         "CLONC ! Quelque part, une vache répond.",
         "CLONC ! Les Kobolds accourent, déçus que ce ne soit que vous.",
         "CLONC ! Le donjon applaudit votre sens de la discrétion.",
@@ -263,7 +263,7 @@ export function describe(e: GameEvent, ctx: JournalContext): string | null {
           return "La Tisseuse se remet sur ses pattes.";
         case "dead":
           if (e.kind === "carillon") return null;
-          if (e.kind === "pretresse") return "La Grande Prêtresse s'effondre au pied du socle vide. Les chaînes pendent, brisées : la cloche n'est plus là. Elle sonne encore plus bas.";
+          if (e.kind === "pretresse") return "La Grande Prêtresse s'effondre au pied du socle vide. Les chaînes pendent, brisées. Sur la pierre : de la paille, des coups de bec, une plume dorée. Ça gratte encore plus bas.";
           return e.fled && e.fled.length > 0
             ? "La Tisseuse est morte. Ses petits détalent… et disparaissent dans un nuage de fumée."
             : "La Tisseuse est morte. La toile qui scellait l'escalier tombe.";
@@ -369,7 +369,7 @@ export function describe(e: GameEvent, ctx: JournalContext): string | null {
       if (e.what === "wall") return "Un grondement : derrière l'autel, un pan de mur coulisse. La sacristie !";
       if (e.what === "cierge") return (e.woke ?? 0) >= 3 ? "Le troisième cierge s'allume." : `Le cierge s'allume (${e.woke ?? 1} sur 3).`;
       if (e.what === "noflame") return "Il vous faut une flamme : une torche, allumée ou dans le sac.";
-      if (e.what === "bell") return "Sous la grille, très loin, très bas… une cloche sonne. La cloche de Leutenheim !";
+      if (e.what === "bell") return "Sous la grille, très loin, très bas… une cloche sonne. Sœur Osseuse avait raison !";
       if (e.what === "hen") return "Vous attrapez la poule d'or ! Elle caquète, outrée.";
       if (e.what === "henFlees") return "Côt côt ! La poule d'or détale. Approchez-la sans vous montrer.";
       if (e.what === "hat") return "Vous coiffez l'épouvantail de votre casque. Il a l'air ravi. Enfin, il a l'air.";

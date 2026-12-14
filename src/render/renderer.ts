@@ -18,6 +18,24 @@ import { SCHRAT, SCHRAT_PALETTE } from "./sprites/schrat";
 /** Kobold frondeur (planche art/frondeur_v2.png) : le dessin du Kobold en orange (Thomas), œil jaune, jaque de cuir sombre
  * et fronde à la place de la maille et de la dague. */
 /** Gluck, le Kobold déserteur (quête 01) : le Kobold, mais plus pâle, presque crème, l'œil rond et jaune. */
+/** Les bulles au-dessus des PNJ sont remplacées par un « ! » (Thomas, 2026-12-14). */
+const NPC_MARK_ONLY = true;
+/** Le « ! » des PNJ, 5 × 12 pixels : K contour, Y or, y or sombre, W reflet. */
+const NPC_MARK = [
+  ".KKK.",
+  "KWYyK",
+  "KYYyK",
+  "KYYyK",
+  "KYYyK",
+  ".KYK.",
+  ".KYK.",
+  "..K..",
+  ".KKK.",
+  "KWYyK",
+  "KYyyK",
+  ".KKK.",
+];
+const NPC_MARK_PALETTE: Record<string, string> = { K: "#1a1410", Y: "#ffd75e", y: "#c8942a", W: "#fff6c8" };
 /** La bulle de Gluck, 14 × 12 pixels : K contour, # crème, o ombre douce. La pointe descend vers sa tête. */
 const GLUCK_BUBBLE = [
   "...KKKKKKKK...",
@@ -139,6 +157,8 @@ const SLASH_MS = 220;
 /** Durée du geste de tir à l'arc, et de la grimace quand le héros est blessé. */
 const BOW_MS = 320;
 const HURT_MS = 260;
+/** Le feu d'une fiole ou d'une torche gagne une case de plus toutes les 160 ms. */
+const SPREAD_MS = 160;
 /** Durée de l'image « se relève », quand le héros n'est plus retenu au sol. */
 const GET_UP_MS = 320;
 const CORPSE_MS = 1400;
@@ -683,6 +703,55 @@ export class Renderer {
    * PORTES (Thomas, 2026-12-14) : la porte qui vole en éclats (morceaux de planches, ou bouts de barreaux pour une grille)
    * et le cadenas qui saute quand on déverrouille (éclats dorés vers le haut).
    */
+  /** Bénédictions en cours d'animation (Thomas, 2026-12-14 : « une animation sur toutes les bénédictions »). */
+  private blessFx: { x: number; y: number; color: string; age: number }[] = [];
+
+  /** Une bénédiction tombe sur cette case : colonne de lumière, anneau au sol, poussière qui monte (1,1 s). */
+  addBlessing(x: number, y: number, color: string): void {
+    this.blessFx.push({ x, y, color, age: 0 });
+  }
+
+  private drawBlessings(ox: number, oy: number, dt: number): void {
+    if (this.blessFx.length === 0) return;
+    const { ctx, tile } = this;
+    const LIFE = 1100;
+    ctx.save();
+    for (const b of this.blessFx) {
+      b.age += dt;
+      const t = Math.min(1, b.age / LIFE);
+      const fade = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
+      const cx = ox + (b.x + 0.5) * tile;
+      const feet = oy + (b.y + 0.85) * tile;
+      // La colonne : elle descend d'en haut puis s'efface.
+      const top = feet - tile * 2.6 * Math.min(1, t * 3);
+      const w = tile * (0.55 - 0.25 * t);
+      const g = ctx.createLinearGradient(0, top, 0, feet);
+      g.addColorStop(0, "rgba(255,255,255,0)");
+      g.addColorStop(0.6, hexA(b.color, 0.35 * fade));
+      g.addColorStop(1, hexA(b.color, 0.6 * fade));
+      ctx.fillStyle = g;
+      ctx.fillRect(Math.round(cx - w / 2), Math.round(top), Math.round(w), Math.round(feet - top));
+      // L'anneau au sol qui s'élargit.
+      ctx.strokeStyle = hexA(b.color, 0.8 * fade);
+      ctx.lineWidth = Math.max(2, tile * 0.07);
+      ctx.beginPath();
+      ctx.ellipse(cx, feet, tile * (0.2 + 0.55 * t), tile * (0.08 + 0.2 * t), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Des grains de lumière qui montent en tournant autour du héros.
+      const px = Math.max(2, Math.round(tile / 12));
+      for (let i = 0; i < 10; i++) {
+        const a = i * 0.63 + t * 6;
+        const rise = ((t * 1.4 + i / 10) % 1) * tile * 1.6;
+        const gx = cx + Math.cos(a) * tile * 0.36;
+        const gy = feet - rise + Math.sin(a) * tile * 0.08;
+        ctx.fillStyle = i % 3 === 0 ? hexA("#ffffff", fade) : hexA(b.color, fade);
+        ctx.fillRect(Math.round(gx), Math.round(gy), px, px);
+      }
+    }
+    ctx.restore();
+    this.blessFx = this.blessFx.filter((b) => b.age < LIFE);
+  }
+
   addDoorBurst(x: number, y: number, kind: "wood" | "iron" | "lock"): void {
     const shades = kind === "wood" ? ["#9a6a34", "#b9824a", "#5a3817", "#7a5230"] : kind === "iron" ? ["#a4abc8", "#7f88a6", "#3a4058", "#c03a1a"] : ["#f0c050", "#ffd84a", "#a87c1c", "#fff3b0"];
     const n = kind === "lock" ? 12 : 18;
@@ -993,8 +1062,15 @@ export class Renderer {
   private held = new Map<string, number>();
 
   /** La fiole vole encore : son feu ou son gaz n'apparaît qu'à l'éclatement (Thomas, 2026-11-12). */
-  holdEffects(cells: { x: number; y: number }[], ms: number): void {
-    for (const c of cells) this.held.set(`${c.x},${c.y}`, this.time + ms);
+  holdEffects(cells: { x: number; y: number }[], ms: number, from?: { x: number; y: number }): void {
+    // LE FEU PART DE L'IMPACT (Thomas, 2026-12-14, « je te l'ai demandé dix fois ») : chaque case attend en plus un
+    // instant par case de distance au point d'impact ; les flammes (et le gaz) gagnent de proche en proche.
+    for (const c of cells) {
+      const ring = from ? Math.abs(c.x - from.x) + Math.abs(c.y - from.y) : 0;
+      const until = this.time + ms + ring * SPREAD_MS;
+      const k = `${c.x},${c.y}`;
+      this.held.set(k, Math.max(until, this.held.get(k) ?? 0));
+    }
   }
 
   private isHeld(x: number, y: number): boolean {
@@ -1293,6 +1369,18 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** Une pierre qui cogne : éclats de pierre et poussière grise. */
+  addDust(x: number, y: number): void {
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 1 + Math.random() * 2.2;
+      this.drops.push({
+        x: x + 0.5, y: y + 0.45, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.6,
+        color: ["#b8b0a0", "#8a8478", "#d8d0c0", "#6a6458"][i % 4], age: 0, life: 220 + Math.random() * 200,
+      });
+    }
+  }
+
   addPuff(x: number, y: number, poison = false): void {
     this.puffs.push({ x, y, age: 0, poison });
   }
@@ -1566,7 +1654,7 @@ export class Renderer {
     }
     ctx.restore();
     const hero = game.hero;
-    if (!m.hidden && Math.max(Math.abs(hero.x - m.x), Math.abs(hero.y - m.y)) <= MERCHANT.bubbleRadius) {
+    if (!NPC_MARK_ONLY && !m.hidden && Math.max(Math.abs(hero.x - m.x), Math.abs(hero.y - m.y)) <= MERCHANT.bubbleRadius) {
       const bw = Math.round(tile * 0.75);
       const bh = Math.round((bw * 10) / 12);
       const bob = Math.round(Math.sin(this.time / 260) * tile * 0.04);
@@ -1826,6 +1914,8 @@ export class Renderer {
 
   /** Bulle de BD au-dessus de la tête d'un PNJ (Thomas, 2026-11-12) : contour sombre, fond crème, pointe vers lui. */
   private drawNpcBubble(cx: number, cy: number, icon: readonly string[], palette: Record<string, string>): void {
+    // Remplacée par le « ! » qui gigote (Thomas, 2026-12-14) : voir `drawNpcMarks`, dessiné par-dessus le brouillard.
+    if (NPC_MARK_ONLY) return;
     const { ctx, tile } = this;
     const bw = Math.round(tile * 0.95);
     const bh = Math.round((bw * 12) / 14);
@@ -1837,6 +1927,39 @@ export class Renderer {
     ctx.drawImage(this.sprite(GLUCK_BUBBLE, GLUCK_BUBBLE_PALETTE), bx, by, bw, bh);
     const s = Math.round((bw * 8) / 14);
     ctx.drawImage(this.sprite(icon, palette), Math.round(bx + (bw - s) / 2), Math.round(by + bh * (1.2 / 12)), s, s);
+    ctx.imageSmoothingEnabled = smooth;
+  }
+
+  /**
+   * Au-dessus de chaque PNJ, un « ! » doré qui gigote (Thomas, 2026-12-14 : « remplace les bulles par des ! qui
+   * gigotent, visibles aussi dans le brouillard de guerre ») : dès que sa case a été vue, même hors de vue.
+   */
+  private drawNpcMarks(game: Game, ox: number, oy: number): void {
+    const { ctx, tile } = this;
+    const smooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const img = this.sprite(NPC_MARK, NPC_MARK_PALETTE);
+    const h = Math.round(tile * 0.62);
+    const w = Math.round((h * NPC_MARK[0].length) / NPC_MARK.length);
+    const merchant = game.merchant();
+    const spots: Point[] = game.questBeacons().map((b) => ({ x: b.x, y: b.y }));
+    if (merchant && !merchant.hidden) spots.push({ x: merchant.x, y: merchant.y });
+    for (const b of spots) {
+      if (!game.isExplored(b.x, b.y) && !game.isVisible(b.x, b.y)) continue;
+      const k = b.x * 7 + b.y * 13;
+      const t = this.time / 1000 + k;
+      // Il sautille et se balance, avec un petit coup de nerfs toutes les deux secondes.
+      const jolt = (t % 2) < 0.25 ? Math.sin((t % 2) * Math.PI * 16) * 0.25 : 0;
+      const tilt = Math.sin(t * 4.2) * 0.16 + jolt;
+      const bob = Math.abs(Math.sin(t * 3.1)) * tile * 0.1;
+      const cx = ox + (b.x + 0.5) * tile;
+      const base = oy + b.y * tile - tile * 0.18 - bob;
+      ctx.save();
+      ctx.translate(Math.round(cx), Math.round(base));
+      ctx.rotate(tilt);
+      ctx.drawImage(img, -Math.round(w / 2), -h, w, h);
+      ctx.restore();
+    }
     ctx.imageSmoothingEnabled = smooth;
   }
 
@@ -2200,6 +2323,8 @@ export class Renderer {
   }
   private carillonRingAt = -1e9;
   private lastDt = 16;
+  /** Les cheminées, dessinées une fois par état (orientation, allumée, flamme haute). */
+  private hearthArt = new Map<string, HTMLCanvasElement>();
   private waves: { x: number; y: number; age: number }[] = [];
 
   private drawWaves(ox: number, oy: number, dt: number): void {
@@ -2805,7 +2930,7 @@ export class Renderer {
       const fy = torch.faceY;
       // Une torche est accrochée du côté de sa salle : depuis l'autre côté du mur, on ne voit ni tige ni flamme.
       if (!game.isExplored(torch.x + fx, torch.y + fy)) continue;
-      const burning = game.isVisible(torch.x + fx, torch.y + fy);
+      const burning = torch.lit !== false && game.isVisible(torch.x + fx, torch.y + fy);
       // La tige part de la limite du mur (côté salle) et la flamme brûle vers l'intérieur du mur.
       const baseX = ox + (torch.x + 0.5 + fx * 0.47) * tile;
       const baseY = oy + (torch.y + 0.5 + fy * 0.47) * tile;
@@ -2868,6 +2993,11 @@ export class Renderer {
       if (d.javelin) {
         this.drawJavelin(cx + Math.cos(d.angle) * tile * 0.2, cy + Math.sin(d.angle) * tile * 0.2, d.angle + 0.45, tile * 0.95, "front");
         this.drawJavelin(cx - Math.cos(d.angle) * tile * 0.2, cy - Math.sin(d.angle) * tile * 0.2, d.angle - 0.3, tile * 0.95, "back");
+        continue;
+      }
+      if (d.intact) {
+        // Entière, plantée dans le sens du tir.
+        this.drawArrow(cx, cy, d.angle, tile * 0.85, "whole");
         continue;
       }
       this.drawArrow(cx + Math.cos(d.angle) * tile * 0.16, cy + Math.sin(d.angle) * tile * 0.16, d.angle + 0.5, tile * 0.7, "front");
@@ -3343,6 +3473,8 @@ export class Renderer {
       ctx.globalAlpha = 1;
       ctx.imageSmoothingEnabled = smooth;
     }
+    this.drawNpcMarks(game, ox, oy);
+    this.drawBlessings(ox, oy, this.lastDt);
     // Le PNJ de la quête en cours reste visible, sans balise ni rayon (Thomas, 2026-11-24) : voir `Game.npcShown`.
     // Les zones de la quête en cours brillent (Thomas, 2026-11-17) : un cadre doré qui palpite, un voile très léger.
     const glow = game.questGlow();
@@ -3977,7 +4109,7 @@ export class Renderer {
     }
     // Salles à énigme : le regard des gardiens (bandes jaunes au sol), la craie de la salle noire.
     for (const e of game.enigmas()) {
-      if (e.gazes) {
+      if (e.gazes && !e.solved) {
         ctx.fillStyle = e.dropped ? "rgba(255,120,80,0.22)" : "rgba(255,226,122,0.16)";
         for (const g of e.gazes) for (const c of g) if (game.isVisible(c.x, c.y)) ctx.fillRect(ox + c.x * tile, oy + c.y * tile, tile, tile);
       }
@@ -4225,7 +4357,15 @@ export class Renderer {
       ctx.imageSmoothingEnabled = false;
       const x = this.snap(ox + px * u);
       const y = this.snap(oy + py * u);
-      ctx.drawImage(img, x, y, this.snap(ox + (px + w) * u) - x, this.snap(oy + (py + h) * u) - y);
+      if (f.kind.startsWith("ashes") && (f.x * 3 + f.y) % 2 === 1) {
+        // Les tas de cendres varient : un sur deux est retourné (Thomas, 2026-12-14 : « varier les cendres »).
+        const wd = this.snap(ox + (px + w) * u) - x;
+        ctx.save();
+        ctx.translate(x + wd, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, 0, 0, wd, this.snap(oy + (py + h) * u) - y);
+        ctx.restore();
+      } else ctx.drawImage(img, x, y, this.snap(ox + (px + w) * u) - x, this.snap(oy + (py + h) * u) - y);
       // Salle de tir : les flèches plantées dans la cible (une tige et ses plumes, jusqu'à 3).
       if (f.arrows && (f.kind === "cible" || f.kind === "cibleBleue")) {
         const spots = [[5, 4], [9, 7], [6, 9]];
@@ -4330,47 +4470,57 @@ export class Renderer {
    */
   private drawHearth(game: Game, hearth: LightSource, sx: number, sy: number, flicker: number): void {
     const { ctx, tile } = this;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(Math.round(sx), Math.round(sy), Math.round(sx + tile) - Math.round(sx), Math.round(sy + tile) - Math.round(sy));
-    ctx.clip();
-    ctx.translate(sx + tile / 2, sy + tile / 2);
-    // Dessiné foyer vers le bas, puis tourné vers la salle.
-    ctx.rotate(Math.atan2(hearth.faceY, hearth.faceX) - Math.PI / 2);
-    const u = tile / 16;
-    const px = (gx: number, gy: number, w: number, h: number, color: string) => {
-      ctx.fillStyle = color;
-      ctx.fillRect((gx - 8) * u, (gy - 8) * u, w * u + 0.5, h * u + 0.5);
-    };
-    // Manteau : deux jambages et un linteau plus clair, autour du foyer noir.
-    px(0, 0, 16, 16, "#5d6180");
-    px(0, 0, 16, 4, "#a4abc8");
-    px(0, 3, 16, 1, "#7f88a6");
-    px(0, 4, 3, 12, "#8b90b0");
-    px(13, 4, 3, 12, "#8b90b0");
-    px(3, 4, 10, 12, "#120d08");
-    px(3, 4, 10, 1, "#2a2118");
-    // Bûches.
     // Le feu ne se voit brûler que si l'on a la salle sous les yeux ; de mémoire, le foyer est sombre.
     const inView = game.isVisible(hearth.x + hearth.faceX, hearth.y + hearth.faceY);
     const lit = hearth.lit !== false && inView;
-    px(4, 13, 8, 2, lit ? "#7a5230" : "#4a3a2c");
-    px(5, 12, 6, 1, lit ? "#9a6a34" : "#5a4a3a");
-    if (lit) {
-      // Flammes qui dansent avec le vacillement des torches, et braises.
-      const tall = flicker > 0.92 ? 1 : 0;
-      px(5, 9 - tall, 6, 4 + tall, "#ff8a2a");
-      px(6, 7 - tall, 3, 3, "#ff8a2a");
-      px(6, 10 - tall, 4, 3, "#ffb040");
-      px(7, 11, 2, 2, "#ffe08a");
-      px(4, 14, 1, 1, "#ff5a2a");
-      px(11, 14, 1, 1, "#ff5a2a");
-    } else {
-      // Cendres froides.
-      px(4, 15, 8, 1, "#6e7594");
-      px(6, 14, 3, 1, "#4a4e5e");
+    const tall = lit && flicker > 0.92 ? 1 : 0;
+    // Dessinée en 16 × 16 vrais pixels, une fois par état, puis agrandie sans lissage (Thomas, 2026-12-14 : « la rangée
+    // de pixels de la cheminée clignote » : les rectangles à demi-pixel se décalaient au moindre défilement).
+    const key = `${hearth.faceX},${hearth.faceY},${lit ? 1 : 0},${tall}`;
+    let art = this.hearthArt.get(key);
+    if (!art) {
+      art = document.createElement("canvas");
+      art.width = art.height = 16;
+      const c = art.getContext("2d")!;
+      c.translate(8, 8);
+      // Dessiné foyer vers le bas, puis tourné vers la salle.
+      c.rotate(Math.atan2(hearth.faceY, hearth.faceX) - Math.PI / 2);
+      const px = (gx: number, gy: number, w: number, h: number, color: string) => {
+        c.fillStyle = color;
+        c.fillRect(gx - 8, gy - 8, w, h);
+      };
+      // Manteau : deux jambages et un linteau plus clair, autour du foyer noir.
+      px(0, 0, 16, 16, "#5d6180");
+      px(0, 0, 16, 4, "#a4abc8");
+      px(0, 3, 16, 1, "#7f88a6");
+      px(0, 4, 3, 12, "#8b90b0");
+      px(13, 4, 3, 12, "#8b90b0");
+      px(3, 4, 10, 12, "#120d08");
+      px(3, 4, 10, 1, "#2a2118");
+      // Bûches.
+      px(4, 13, 8, 2, lit ? "#7a5230" : "#4a3a2c");
+      px(5, 12, 6, 1, lit ? "#9a6a34" : "#5a4a3a");
+      if (lit) {
+        // Flammes qui dansent avec le vacillement des torches, et braises.
+        px(5, 9 - tall, 6, 4 + tall, "#ff8a2a");
+        px(6, 7 - tall, 3, 3, "#ff8a2a");
+        px(6, 10 - tall, 4, 3, "#ffb040");
+        px(7, 11, 2, 2, "#ffe08a");
+        px(4, 14, 1, 1, "#ff5a2a");
+        px(11, 14, 1, 1, "#ff5a2a");
+      } else {
+        // Cendres froides.
+        px(4, 15, 8, 1, "#6e7594");
+        px(6, 14, 3, 1, "#4a4e5e");
+      }
+      this.hearthArt.set(key, art);
     }
-    ctx.restore();
+    const x0 = Math.round(sx);
+    const y0 = Math.round(sy);
+    const smooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(art, x0, y0, Math.round(sx + tile) - x0, Math.round(sy + tile) - y0);
+    ctx.imageSmoothingEnabled = smooth;
     // Hors de vue, elle prend le même voile que le mur qui la porte.
     if (!inView) {
       ctx.fillStyle = "rgba(8,7,14,0.72)";
@@ -4438,4 +4588,10 @@ function sealedStairsArt(game: Game): { rows: string[]; palette: Record<string, 
   const art = { rows, palette: web ? { ...ESCALIERS_CHAMPI_PALETTE, a: web.palette.a, c: web.palette.c, d: web.palette.d } : { ...ESCALIERS_CHAMPI_PALETTE } };
   sealedCache.set(key, art);
   return art;
+}
+
+/** "#rrggbb" + opacité → "rgba(…)". */
+function hexA(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 }

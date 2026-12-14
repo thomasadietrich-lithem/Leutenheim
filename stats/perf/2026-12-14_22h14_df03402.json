@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-14T22:14:15.234Z",
+ "commit": "df03402",
+ "note": "Taches de sang en gouttes fines (giclures dessinées, gardées)",
+ "logic": {
+  "tickMs": 2.61,
+  "lightMs": 0.83,
+  "visionMs": 0.35
+ },
+ "scenes": {
+  "immobile": {
+   "n": 98,
+   "avg": 25.2,
+   "p95": 33.4,
+   "max": 50,
+   "fps": 40,
+   "js": 13
+  },
+  "marche": {
+   "n": 234,
+   "avg": 21.4,
+   "p95": 33.4,
+   "max": 50,
+   "fps": 47,
+   "js": 10
+  },
+  "retour": {
+   "n": 235,
+   "avg": 21.2,
+   "p95": 33.4,
+   "max": 50,
+   "fps": 47,
+   "js": 10
+  },
+  "zoom": {
+   "n": 95,
+   "avg": 31.4,
+   "p95": 50,
+   "max": 50.1,
+   "fps": 32,
+   "js": 9
+  },
+  "combat": {
+   "n": 198,
+   "avg": 20.5,
+   "p95": 33.4,
+   "max": 116.6,
+   "fps": 49,
+   "js": 16
+  },
+  "donjon": {
+   "n": 283,
+   "avg": 17.5,
+   "p95": 16.8,
+   "max": 83.4,
+   "fps": 57,
+   "js": 21
+  }
+ },
+ "errors": []
+}

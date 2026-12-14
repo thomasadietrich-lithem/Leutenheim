@@ -323,6 +323,15 @@ export interface BloodStain {
   shape: 0 | 1 | 2;
   /** Tache au sol : quart de tour et miroir, pour que les giclures varient. */
   turn?: number;
+  /**
+   * GICLURE (Thomas, 2026-12-14 : de vraies giclures, gouttes fines dans le sens du coup) : graine du dessin, sens du
+   * coup (0 à 7, de la droite en tournant), force (1 à 3, grandit à chaque coup sur la même case) et genre (flaque sous
+   * la victime, ou traînée derrière elle). Sans ces champs, l'ancienne tache dessinée (sol1 / sol2 / mur).
+   */
+  spray?: number;
+  dir?: number;
+  size?: number;
+  pool?: boolean;
 }
 
 export interface GroundItem {

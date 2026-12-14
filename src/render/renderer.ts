@@ -285,7 +285,81 @@ function wallFaces(kind: string): readonly (readonly [number, number])[] {
   return [[0, 1], [0, -1], [1, 0], [-1, 0]];
 }
 
-type StainShown = { color: StainColor; shape: 0 | 1 | 2; turn?: number };
+type StainShown = { color: StainColor; shape: 0 | 1 | 2; turn?: number; spray?: number; dir?: number; size?: number; pool?: boolean };
+
+/** Les trois tons (sombre, moyen, clair) de chaque sang, dans la palette des icônes. */
+const SPRAY_TONES: Partial<Record<StainColor, [string, string, string]>> = {
+  red: ["1", "2", "3"],
+  green: ["4", "5", "6"],
+  yellow: ["m", "N", "y"],
+  black: ["0", "9", "k"],
+};
+const SPRAY_DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+const sprayMemo = new Map<string, string[]>();
+
+/**
+ * GICLURE EN GOUTTES FINES (Thomas, 2026-12-14) : le dessin 16 × 16 d'une tache de sang, toujours le même pour une même
+ * graine. Sous la victime (`pool`) : une petite flaque, bord sombre et reflet clair, d'où partent des gouttes dans le
+ * sens du coup. Derrière elle : une traînée de gouttes qui entre par le côté du coup et s'évase. `size` (1 à 3) : plus
+ * de gouttes, une flaque plus large.
+ */
+function sprayRows(color: StainColor, seed: number, dir: number, size: number, pool: boolean): string[] | null {
+  const tones = SPRAY_TONES[color];
+  if (!tones) return null;
+  const key = `${color}|${seed}|${dir}|${size}|${pool ? 1 : 0}`;
+  const hit = sprayMemo.get(key);
+  if (hit) return hit;
+  let s = (seed * 2654435761 + dir * 97 + size * 13) >>> 0 || 1;
+  const rnd = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const g: string[][] = Array.from({ length: 16 }, () => Array<string>(16).fill("."));
+  const [ddx, ddy] = SPRAY_DIRS[dir % 8];
+  const len = Math.hypot(ddx, ddy) || 1;
+  const ux = ddx / len;
+  const uy = ddy / len;
+  const set = (x: number, y: number, c: string) => {
+    const X = Math.round(x);
+    const Y = Math.round(y);
+    if (X >= 0 && X < 16 && Y >= 0 && Y < 16) g[Y][X] = c;
+  };
+  if (pool) {
+    // La flaque, un peu décalée dans le sens du coup.
+    const cx = 7.5 + ux * 1.5 + (rnd() - 0.5);
+    const cy = 8.5 + uy * 1.5 + (rnd() - 0.5);
+    const r = 1.4 + size * 0.7;
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++) {
+        const d = Math.hypot((x - cx) / (1 + 0.25 * Math.abs(ux)), (y - cy) / (1 + 0.25 * Math.abs(uy))) + (rnd() - 0.5) * 0.9;
+        if (d < r - 0.8) g[y][x] = tones[1];
+        else if (d < r) g[y][x] = tones[0];
+      }
+    set(cx - 0.5, cy - 0.8, tones[2]);
+  }
+  // Les gouttes : elles partent du centre (flaque) ou du bord d'où vient le coup (traînée), et s'évasent.
+  const n = (pool ? 5 : 9) + size * (pool ? 4 : 5);
+  const ox = pool ? 7.5 : 7.5 - ux * 7;
+  const oy = pool ? 8.5 : 8.5 - uy * 7;
+  for (let i = 0; i < n; i++) {
+    const t = (pool ? 2 + size : 0) + rnd() * (pool ? 6 : 15);
+    const spread = (rnd() - 0.5) * (1 + t * 0.55);
+    const x = ox + ux * t - uy * spread;
+    const y = oy + uy * t + ux * spread;
+    const c = rnd() < 0.55 ? tones[1] : rnd() < 0.6 ? tones[0] : tones[2];
+    set(x, y, c);
+    // Quelques gouttes plus grosses, et des traits étirés dans le sens du coup.
+    const r = rnd();
+    if (r < 0.25) set(x + ux, y + uy, tones[0]);
+    else if (r < 0.4) {
+      set(x + 1, y, c);
+      set(x, y + 1, tones[0]);
+    }
+  }
+  const rows = g.map((r) => r.join(""));
+  sprayMemo.set(key, rows);
+  return rows;
+}
 
 /** Un nombre entre 0 et 1, toujours le même pour un même entier (le dessin ne tire pas au hasard). */
 function hash01(n: number): number {
@@ -3765,7 +3839,7 @@ export class Renderer {
         any = true;
         const i = map.index(x, y);
         let st = 0;
-        for (const s of stains.get(i) ?? []) st = (st * 37 + s.shape * 11 + (s.turn ?? 0) * 13 + s.color.length * 17 + s.color.charCodeAt(1) + 5) | 0;
+        for (const s of stains.get(i) ?? []) st = (st * 37 + s.shape * 11 + (s.turn ?? 0) * 13 + s.color.length * 17 + s.color.charCodeAt(1) + (s.spray ?? 0) * 3 + (s.size ?? 0) * 19 + 5) | 0;
         sig = (sig * 31 + map.changed[i] * 7 + 3 + st) | 0;
       }
     }
@@ -3804,6 +3878,11 @@ export class Renderer {
           if (!got.final) complete = false;
           c.drawImage(got.canvas, lx, ly, px, px);
           for (const stain of stains.get(map.index(x, y)) ?? []) {
+            const spray = stain.spray !== undefined ? sprayRows(stain.color, stain.spray, stain.dir ?? 0, stain.size ?? 1, !!stain.pool) : null;
+            if (spray) {
+              c.drawImage(this.sprite(spray, ICON_PALETTE), lx, ly, px, px);
+              continue;
+            }
             const rows = BLOOD[stain.color][stain.shape === 2 ? "mur" : stain.shape === 1 ? "sol2" : "sol1"];
             const img = this.sprite(rows, ICON_PALETTE);
             if (stain.shape === 2 || !stain.turn) {

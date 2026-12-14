@@ -6241,22 +6241,28 @@ export class Game {
     const hash = (victim.x * 73 + victim.y * 151 + this.turn * 17 + victim.id * 7) >>> 0;
     const dx = Math.sign(victim.x - from.x);
     const dy = Math.sign(victim.y - from.y);
-    const put = (x: number, y: number, k: number) => {
+    // Sens du coup, de 0 (vers la droite) à 7, en tournant (bas = 2) ; sans sens, au hasard du calcul.
+    const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    const dirIndex = dx || dy ? DIRS.findIndex(([a, b]) => a === dx && b === dy) : hash % 8;
+    const force = damage >= 8 ? 3 : damage >= 4 ? 2 : 1;
+    const put = (x: number, y: number, k: number, pool = false) => {
       const wall = this.map.get(x, y) === Tile.Wall;
       if (!wall && !this.map.isWalkable(x, y)) return;
       const h = (hash >> k) >>> 0;
       const stains = this.current.blood;
-      // Déjà tachée de ce sang : la tache reste telle quelle (Thomas, 2026-12-14 : « le sang clignote » ; chaque coup la
-      // retirait au sort, elle changeait de forme sous les yeux). Une petite giclure grossit une fois, c'est tout.
+      // Déjà tachée de ce sang : la tache reste (Thomas, 2026-12-14 : « le sang clignote »), elle peut seulement grossir.
       const same = stains.find((b) => b.x === x && b.y === y && b.color === color);
       if (same) {
-        if (same.shape === 0) same.shape = 1;
+        if (same.spray !== undefined) same.size = Math.min(3, Math.max(same.size ?? 1, force) + 1);
+        else if (same.shape === 0) same.shape = 1;
         return;
       }
-      stains.push({ x, y, color, shape: wall ? 2 : ((h % 2) as 0 | 1), turn: (h >> 1) % 8 });
+      if (wall) stains.push({ x, y, color, shape: 2, turn: (h >> 1) % 8 });
+      // Une giclure en gouttes fines, dans le sens du coup.
+      else stains.push({ x, y, color, shape: 0, spray: h & 0xffff, dir: dirIndex, size: force, pool });
       this.trimStains();
     };
-    put(victim.x, victim.y, 0);
+    put(victim.x, victim.y, 0, true);
     if (damage >= 3) {
       if (dx || dy) put(victim.x + dx, victim.y + dy, 3);
       else {

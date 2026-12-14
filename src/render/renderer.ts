@@ -125,6 +125,8 @@ const CELL_BUDGET = 32;
 /** Nombre de cases visibles en largeur (écran portrait) : valeur de départ et limites du zoom. */
 const COLUMNS = 11;
 const MIN_COLUMNS = 6;
+/** Taille d'une case dans les dessins (pixels) : le décor est peint à cette taille, puis agrandi d'un nombre entier. */
+const NATIVE = 16;
 const MAX_COLUMNS = 28;
 
 /** Durée de vie d'un texte flottant (dégâts, « Raté »), en ms. */
@@ -214,7 +216,6 @@ export function crispScale(limit: number): number {
  * dessine moins fin (1,25 pixel réel par pixel de page au lieu de 2) ; à l'œil, rien ne change à cette taille.
  */
 let zoomCap = Infinity;
-const DEZOOM_COLUMNS = 18;
 /** La finesse lue une fois par image (lire `devicePixelRatio` des milliers de fois par image coûtait cher). */
 let frameScale: number | null = null;
 /** Plafond de finesse : 2 au départ, baissé tout seul si le téléphone peine (voir `Renderer.lowerQuality`). */
@@ -427,9 +428,19 @@ export class Renderer {
    * taille. Sinon, quand la vue glisse, chaque case grandit et rétrécit d'un pixel tour à tour : la carte « gigote » et
    * les cases gardées en mémoire doivent être redessinées sans cesse.
    */
+  /**
+   * ZOOM PAR PALIERS (Thomas, 2026-12-14 : « le zoom / dézoom bug encore ») : une case fait toujours un nombre ENTIER de
+   * fois 16 pixels réels (16 × k), donc chaque pixel du dessin fait k × k pixels de l'écran, au zoom comme au repos. Le
+   * décor est peint une seule fois, à la taille du dessin (16 pixels par case), et simplement agrandi ×k : changer de
+   * zoom ne repeint plus rien, et rien ne peut gigoter. Le geste fait passer d'un palier à l'autre.
+   */
   private snapTile(): number {
-    const dpr = this.dpr();
-    return Math.max(1, Math.round((this.width / this.columns) * dpr)) / dpr;
+    const s = this.dpr();
+    const full = this.width * s;
+    const kMin = Math.max(1, Math.ceil(full / (NATIVE * MAX_COLUMNS) - 1e-6));
+    const kMax = Math.max(kMin, Math.floor(full / (NATIVE * MIN_COLUMNS) + 1e-6));
+    const k = Math.min(kMax, Math.max(kMin, Math.round(full / this.columns / NATIVE)));
+    return (NATIVE * k) / s;
   }
 
   /** Arrondit une position au pixel réel de l'écran le plus proche. */
@@ -592,6 +603,25 @@ export class Renderer {
       this.shakeAmp = power;
       this.shakeAge = 0;
     }
+  }
+
+  /**
+   * PORTES (Thomas, 2026-12-14) : la porte qui vole en éclats (morceaux de planches, ou bouts de barreaux pour une grille)
+   * et le cadenas qui saute quand on déverrouille (éclats dorés vers le haut).
+   */
+  addDoorBurst(x: number, y: number, kind: "wood" | "iron" | "lock"): void {
+    const shades = kind === "wood" ? ["#9a6a34", "#b9824a", "#5a3817", "#7a5230"] : kind === "iron" ? ["#a4abc8", "#7f88a6", "#3a4058", "#c03a1a"] : ["#f0c050", "#ffd84a", "#a87c1c", "#fff3b0"];
+    const n = kind === "lock" ? 12 : 18;
+    for (let i = 0; i < n; i++) {
+      const a = kind === "lock" ? -Math.PI / 2 + (Math.random() - 0.5) * 2.2 : Math.random() * Math.PI * 2;
+      const v = (kind === "lock" ? 2.2 : 1.6) + Math.random() * 2.4;
+      this.drops.push({
+        x: x + 0.5, y: y + (kind === "lock" ? 0.5 : 0.45),
+        vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.4,
+        color: shades[i % shades.length], age: 0, life: 280 + Math.random() * 260,
+      });
+    }
+    this.addSparks(x, y, x, y);
   }
 
   /** Coup qui ricoche sur une armure : des étincelles jaillissent, côté attaquant. */
@@ -2473,7 +2503,9 @@ export class Renderer {
     // recréait le canevas et vidait les blocs gardés en mémoire : chute d'images), avec une marge pour ne pas
     // basculer sans cesse autour du seuil.
     const settled = performance.now() - this.zoomAt > ZOOM_SETTLE_MS;
-    const cap = !settled ? zoomCap : this.columns > DEZOOM_COLUMNS ? 1.25 : this.columns < DEZOOM_COLUMNS - 2 ? Infinity : zoomCap;
+    // Plus de finesse réduite au dézoom (2026-12-14) : ce changement refaisait tout le canevas à la fin du geste. Le décor
+    // n'est plus repeint au zoom ; dézoomé, une image coûte presque autant qu'au repos.
+    const cap = Infinity;
     if (cap !== zoomCap) {
       zoomCap = cap;
       frameScale = null;
@@ -2491,9 +2523,9 @@ export class Renderer {
     // calés sur les pixels ; une fois le geste fini, ils sont refaits peu à peu.
     this.tile = this.snapTile();
     if (!settled) {
-      this.cellBudget = 16;
+      this.cellBudget = 24;
       this.chunkBudget = 0;
-      this.newChunkBudget = 1;
+      this.newChunkBudget = 3;
     }
     this.drawScene(game, progress, dt, ghosts, aimRange, aimTarget);
   }
@@ -3683,7 +3715,9 @@ export class Renderer {
    * dessin, à l'ancienne taille (juste après un zoom, on ne redessine que quelques dizaines de cases par image).
    */
   private cellCanvas(game: Game, t: Tile, x: number, y: number, rw: number, rh: number): { canvas: HTMLCanvasElement; final: boolean } {
-    const dpr = screenScale();
+    // Peinte à la taille du dessin (16 × 16), quel que soit le zoom (2026-12-14).
+    const dpr = 1;
+    rw = rh = NATIVE;
     // Le dessin d'un mur ou d'une porte dépend des cases voisines (raccords, coins, sens) : la carte tient à jour, pour
     // chaque case, le numéro de la dernière modification à moins de deux cases (`changed`).
     const key = `${Math.round(rw * dpr)}x${Math.round(rh * dpr)}`;
@@ -3702,7 +3736,7 @@ export class Renderer {
       const cellCtx = canvas.getContext("2d")!;
       cellCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       cellCtx.clearRect(0, 0, rw, rh);
-      new TilePainter(cellCtx, this.tile, (rows, palette) => this.sprite(rows, palette)).paintCell(game, t, x, y, 0, 0);
+      new TilePainter(cellCtx, NATIVE, (rows, palette) => this.sprite(rows, palette)).paintCell(game, t, x, y, 0, 0);
       entry = { key, stamp, canvas };
       this.cellCache.set(index, entry);
       this.cellRedraws++;
@@ -3716,8 +3750,9 @@ export class Renderer {
    */
   private drawChunk(game: Game, cx: number, cy: number, ox: number, oy: number, stains: Map<number, StainShown[]>): void {
     const { ctx, tile } = this;
-    const dpr = screenScale();
-    const px = Math.round(tile * dpr);
+    // Les blocs sont peints à la taille du dessin et posés agrandis ×k (zoom par paliers, 2026-12-14).
+    const dpr = 1;
+    const px = NATIVE;
     const map = game.map;
     let sig = 0;
     let any = false;
@@ -3740,7 +3775,7 @@ export class Renderer {
     // Après un zoom, quelques blocs refaits par image ; les autres montrent un instant leur ancien dessin, mis à l'échelle.
     const stale = !!entry && entry.key !== px;
     if (stale && this.chunkBudget <= 0) {
-      const size = (CHUNK * px) / dpr;
+      const size = CHUNK * tile;
       ctx.drawImage(entry!.canvas, this.snap(ox + cx * CHUNK * tile), this.snap(oy + cy * CHUNK * tile), size, size);
       return;
     }
@@ -3788,7 +3823,7 @@ export class Renderer {
       entry = { key: px, sig, canvas, complete };
       this.chunkCache.set(id, entry);
     }
-    const size = (CHUNK * px) / dpr;
+    const size = CHUNK * tile;
     ctx.drawImage(entry.canvas, this.snap(ox + cx * CHUNK * tile), this.snap(oy + cy * CHUNK * tile), size, size);
   }
 

@@ -6231,6 +6231,9 @@ export class Game {
    * couleurs, gardées dans la sauvegarde. Choix sans tirer au sort (pour ne pas changer le hasard des combats).
    */
   private bleed(target: Actor, from: Point, damage = 3): void {
+    // On se bat dans l'encadrement d'une porte : elle est arrachée et vole en éclats (Thomas, 2026-12-14 : « une porte
+    // doit rester ouverte sur un personnage ou un cadavre ; si combat dessus, elle s'écarte et laisse des morceaux »).
+    for (const c of [{ x: target.x, y: target.y }, from]) if (this.map.isDoor(c.x, c.y)) this.splinterDoor(c.x, c.y);
     const def = target.kind === "monster" ? MONSTERS[target.defId as keyof typeof MONSTERS] : undefined;
     const color = def?.blood ?? "red";
     // La Tisseuse (2 × 2) saigne du côté où on la frappe : la case de son carré la plus proche du coup.
@@ -6243,10 +6246,15 @@ export class Game {
       if (!wall && !this.map.isWalkable(x, y)) return;
       const h = (hash >> k) >>> 0;
       const stains = this.current.blood;
-      const same = stains.findIndex((b) => b.x === x && b.y === y && b.color === color);
-      if (same >= 0) stains.splice(same, 1);
+      // Déjà tachée de ce sang : la tache reste telle quelle (Thomas, 2026-12-14 : « le sang clignote » ; chaque coup la
+      // retirait au sort, elle changeait de forme sous les yeux). Une petite giclure grossit une fois, c'est tout.
+      const same = stains.find((b) => b.x === x && b.y === y && b.color === color);
+      if (same) {
+        if (same.shape === 0) same.shape = 1;
+        return;
+      }
       stains.push({ x, y, color, shape: wall ? 2 : ((h % 2) as 0 | 1), turn: (h >> 1) % 8 });
-      while (stains.length > RULES.bloodMax) stains.shift();
+      this.trimStains();
     };
     put(victim.x, victim.y, 0);
     if (damage >= 3) {
@@ -6274,7 +6282,7 @@ export class Game {
     const same = stains.findIndex((b) => b.x === x && b.y === y && (b.color === "soot") === (color === "soot"));
     if (same >= 0) stains.splice(same, 1);
     stains.push({ x, y, color, shape: ((x + y) % 2) as 0 | 1, turn: (x * 7 + y * 3) % 8 });
-    if (stains.length > RULES.bloodMax) stains.shift();
+    this.trimStains();
   }
 
   isBurning(x: number, y: number): boolean {
@@ -11952,9 +11960,43 @@ export class Game {
     this.events.push({ type: "opened", x, y });
   }
 
+  /**
+   * La porte vole en éclats : il ne reste que le seuil et, au sol, des morceaux de planches (section 1) ou des barreaux
+   * tordus (grilles des sections 2 et 3). Elle ne se refermera plus. Pas la porte scellée du poulet.
+   */
+  private splinterDoor(x: number, y: number, quiet = false): void {
+    const t = this.map.get(x, y);
+    if (t !== Tile.DoorOpen && t !== Tile.DoorClosed && t !== Tile.DoorLocked) return;
+    if (this.sealedDoor(x, y) || this.brokenDoor(x, y)) return;
+    const iron = this.look() !== "s1";
+    // Elle reste une embrasure (le seuil, l'avantage d'« Embrasure »), ouverte pour de bon : seul le battant a disparu.
+    this.map.set(x, y, Tile.Floor);
+    this.map.set(x, y, Tile.DoorOpen);
+    const stains = this.current.blood;
+    stains.push({ x, y, color: iron ? "eclatsFer" : "eclatsBois", shape: ((x + y) % 2) as 0 | 1, turn: (x * 3 + y * 5) % 8 });
+    this.trimStains();
+    this.refreshLight();
+    if (!quiet) this.events.push({ type: "doorSplinter", x, y, iron });
+  }
+
+  /** Porte arrachée (ses éclats sont au sol) : ouverte pour toujours. */
+  brokenDoor(x: number, y: number): boolean {
+    return this.current.blood.some((b) => b.x === x && b.y === y && (b.color === "eclatsBois" || b.color === "eclatsFer"));
+  }
+
+  /** Trop de taches : les plus vieilles s'effacent, mais jamais les éclats d'une porte arrachée (elle se refermerait). */
+  private trimStains(): void {
+    const stains = this.current.blood;
+    while (stains.length > RULES.bloodMax) {
+      const i = stains.findIndex((b) => b.color !== "eclatsBois" && b.color !== "eclatsFer");
+      if (i < 0) break;
+      stains.splice(i, 1);
+    }
+  }
+
   /** Une porte se referme dès que plus personne ne se tient dans son encadrement. */
   private closeDoorAt(x: number, y: number): void {
-    if (this.map.get(x, y) !== Tile.DoorOpen || this.actorAt(x, y)) return;
+    if (this.map.get(x, y) !== Tile.DoorOpen || this.actorAt(x, y) || this.brokenDoor(x, y)) return;
     // Une flèche (ou tout objet) au sol dans l'embrasure cale la porte : elle reste ouverte (Thomas, 2026-11-13).
     if (this.ground.some((g) => g.x === x && g.y === y)) return;
     this.map.set(x, y, Tile.DoorClosed);
@@ -12231,9 +12273,26 @@ export class Game {
       total = d20 + bonus;
       success = d20 === 20 || (d20 !== 1 && total >= dc);
     }
-    if (success) {
-      // Crochetée, la porte s'ouvre ; enfoncée, elle est détruite.
-      this.map.set(door.x, door.y, action === "pick" ? Tile.DoorOpen : Tile.Floor);
+    if (success && action === "break") {
+      // ENFONCÉE (Thomas, 2026-12-14) : la porte éclate et l'élan vous porte de l'autre côté.
+      this.splinterDoor(door.x, door.y, true);
+      this.pendingDoor = null;
+      const dx = Math.sign(door.x - this.hero.x);
+      const dy = Math.sign(door.y - this.hero.y);
+      const beyond = { x: door.x + dx, y: door.y + dy };
+      const free = (p: Point) => this.map.isWalkable(p.x, p.y) && !this.actorAt(p.x, p.y);
+      const land = free(beyond) ? beyond : free(door) ? door : null;
+      if (land) {
+        this.hero.fromX = this.hero.x;
+        this.hero.fromY = this.hero.y;
+        this.hero.x = land.x;
+        this.hero.y = land.y;
+        this.collectGold();
+        this.refreshLight();
+      }
+    } else if (success) {
+      // Crochetée (ou ouverte à la clef) : le cadenas saute et la porte s'ouvre.
+      this.map.set(door.x, door.y, Tile.DoorOpen);
       this.refreshLight();
       this.pendingDoor = null;
     } else {
@@ -12254,6 +12313,7 @@ export class Game {
       }
     }
     this.events.push({ type: "door", action, x: door.x, y: door.y, d20, bonus, total, dc, success, alerted, sealed });
+    if (success && action === "break") this.events.push({ type: "doorSplinter", x: door.x, y: door.y, iron: this.look() !== "s1" });
   }
 
   /**

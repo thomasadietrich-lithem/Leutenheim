@@ -152,3 +152,4 @@ Image moyenne en ms (processeur ×4, 412 × 915, densité 3, salle d'essai) ; pl
 | 2026-12-06_15h23 | 8d14d9d | 31.2 | 30.9 | 40.3 | 21.2 | 19.3 | 20.9 | 2.7 | 1.39 | Encyclopédie réécrite, portraits ajoutés, Halfelin et Elfe bloqués |
 | 2026-12-14_21h36 | e531834 | 25.3 | 26.2 | 24.4 | 17.8 | 17.6 | 18 | 2.26 | 0.99 | Sensation des coups : arrêt sur image à chaque coup, recul, éclair blanc, éclat, gerbe de sang et éclaboussures au sol |
 | 2026-12-14_21h52 | f1ffce5 | 31.2 | 29.6 | 28.4 | 21.3 | 18.4 | 22.3 | 2.81 | 0.9 | Taches de sang : plus de taches d'écran, de vraies taches de la partie (sous la victime, derrière, en biais) |
+| 2026-12-14_22h08 | 2add9f6 | 25.1 | 25.5 | 26.6 | 33.1 | 22.8 | 18.5 | 2.89 | 0.89 | Zoom par paliers (décor peint une fois à 16 px, agrandi ×k), portes arrachées, sang qui ne change plus de forme |

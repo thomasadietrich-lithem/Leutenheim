@@ -842,7 +842,17 @@ function reveal(e: GameEvent): void {
     const melee = !foe && !e.ranged ? game.weapon("melee") : undefined;
     const heavy = !!melee && melee.speed === "slow";
     sfx.play(r.critical ? "crit" : r.hit ? (foe ? "hurt" : heavy ? "heavy" : "hit") : deflected ? "spark" : "miss");
+  } else if (e.type === "doorSplinter") {
+    // La porte vole en éclats (combat dans l'encadrement, ou porte enfoncée).
+    renderer.addDoorBurst(e.x, e.y, e.iron ? "iron" : "wood");
+    renderer.shake(0.6);
+    sfx.play("break");
   } else if (e.type === "door") {
+    // Déverrouillée (clef ou crochets) : le cadenas saute.
+    if (e.success && e.action !== "break" && !e.sealed) {
+      renderer.addDoorBurst(e.x, e.y, "lock");
+      renderer.addFloatingText(e.x, e.y, "Clac !", "#ffd75e");
+    }
     if (e.action === "key") {
       sfx.play("key");
     } else {
@@ -851,7 +861,8 @@ function reveal(e: GameEvent): void {
         // Le héros se jette contre la porte : élan, choc, et le fracas qui résonne.
         renderer.addSlash(game.hero.id, game.hero.x, game.hero.y, e.x, e.y, "", false);
         renderer.addFloatingText(e.x, e.y, e.success ? "CRAC !" : "BOUM", "#ffd75e");
-        sfx.play(e.success ? "break" : "shoulder");
+        // Le fracas d'une porte qui cède est joué avec ses éclats (`doorSplinter`).
+        if (!e.success) sfx.play("shoulder");
       } else {
         sfx.play(e.success ? "unlock" : "click");
       }

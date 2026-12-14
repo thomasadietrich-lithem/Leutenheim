@@ -307,7 +307,12 @@ export class TilePainter {
     const y0 = 1;
     const w = 12;
     const h = 14;
-    if (t === Tile.DoorOpen) {
+    if (t === Tile.DoorOpen && game.brokenDoor(x, y)) {
+      // Arrachée (2026-12-14) : plus de battant, juste un gond tordu ; les planches cassées sont au sol (taches).
+      px(x0, y0 + 2, 2, 1, "#4a4e5e");
+      px(x0 + 1, y0 + 3, 1, 1, "#7a7f94");
+      px(x0, y0 + h - 4, 1, 2, "#4a4e5e");
+    } else if (t === Tile.DoorOpen) {
       // Ouverte : le battant est rabattu contre un montant, dans le sens du passage.
       px(x0, y0, 3, h, "#8a5a2b");
       px(x0, y0, 1, h, "#b9824a");

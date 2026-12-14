@@ -193,7 +193,8 @@ test("porte verrouillée : crochetée elle s'ouvre, enfoncée elle est détruite
   assert.equal(picked.game.pendingDoor, null);
 
   const broken = openLockedDoor("break");
-  assert.equal(broken.game.map.get(broken.door.x, broken.door.y), Tile.Floor);
+  // Enfoncée, elle vole en éclats (2026-12-14) : une embrasure ouverte pour de bon.
+  assert.ok(broken.game.brokenDoor(broken.door.x, broken.door.y));
   // Après le vacarme, plus aucun monstre proche de la porte n'est endormi.
   for (const m of broken.game.monsters) {
     const d = Math.max(Math.abs(m.x - broken.door.x), Math.abs(m.y - broken.door.y));
@@ -317,7 +318,8 @@ function playRun(seed: number, maxTurns: number): Game {
     // Les portes se referment : une porte ouverte a forcément quelqu'un dans son encadrement.
     for (let i = 0; i < game.map.tiles.length; i++) {
       // (Sauf si un objet au sol la cale : Thomas, 2026-11-13.)
-      if (game.map.tiles[i] === Tile.DoorOpen) assert.ok(cells.has(i) || game.ground.some((g) => game.map.index(g.x, g.y) === i), `graine ${seed} : porte restée ouverte`);
+      // (Ni si elle a été arrachée dans un combat : 2026-12-14.)
+      if (game.map.tiles[i] === Tile.DoorOpen) assert.ok(cells.has(i) || game.ground.some((g) => game.map.index(g.x, g.y) === i) || game.brokenDoor(i % game.map.width, Math.floor(i / game.map.width)), `graine ${seed} : porte restée ouverte`);
     }
     game.events.length = 0;
   }
@@ -7909,4 +7911,31 @@ test("Retours du 2026-12-02 après-midi : la torche allume le monstre à l'impac
   assert.ok(!run.noWayBack());
   (run as unknown as { depth: number }).depth = 4;
   assert.ok(run.noWayBack());
+});
+
+test("Portes (2026-12-14) : un coup dans l'encadrement l'arrache (éclats au sol), enfoncée on passe de l'autre côté", () => {
+  const game = new Game(5);
+  game.testRun = true;
+  const g = game as unknown as { bleed(t: unknown, f: unknown, d: number): void; resolveDoorOpening(a: string, d: { x: number; y: number }): void; current: { blood: { x: number; y: number; color: string }[] } };
+  // Une porte quelconque de l'étage.
+  let door: { x: number; y: number } | null = null;
+  for (let y = 1; y < game.map.height - 1 && !door; y++) for (let x = 1; x < game.map.width - 1 && !door; x++) if (game.map.get(x, y) === Tile.DoorClosed && game.map.isWalkable(x - 1, y) && game.map.isWalkable(x + 1, y)) door = { x, y };
+  assert.ok(door, "une porte entre deux cases ouvertes");
+  game.map.set(door.x, door.y, Tile.DoorOpen);
+  g.bleed({ ...game.hero, x: door.x, y: door.y }, { x: door.x - 1, y: door.y }, 4);
+  assert.ok(game.brokenDoor(door.x, door.y), "la porte est arrachée");
+  assert.equal(game.map.get(door.x, door.y), Tile.DoorOpen, "elle reste une embrasure ouverte");
+  assert.ok(g.current.blood.some((b) => b.x === door!.x && b.y === door!.y && b.color.startsWith("eclats")), "des éclats au sol");
+  // Enfoncée : le héros se retrouve de l'autre côté.
+  for (let k = 0; k < 40; k++) {
+    game.map.set(door.x, door.y, Tile.DoorLocked);
+    game.hero.x = door.x - 1;
+    game.hero.y = door.y;
+    g.current.blood.length = 0;
+    g.resolveDoorOpening("break", door);
+    if (game.brokenDoor(door.x, door.y)) break;
+  }
+  assert.ok(game.brokenDoor(door.x, door.y));
+  assert.equal(game.hero.y, door.y);
+  assert.ok(game.hero.x > door.x - 1, "le héros a passé la porte");
 });

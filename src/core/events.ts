@@ -60,6 +60,8 @@ export type GameEvent =
   | { type: "stairsBounce"; item: ItemId; fromX: number; fromY: number; x: number; y: number }
   | { type: "bounce"; item: ItemId; count: number; fromX: number; fromY: number; x: number; y: number; messy?: boolean }
   | { type: "opened"; x: number; y: number }
+  /** Une porte arrachée par un combat dans son encadrement, ou enfoncée : elle vole en éclats (Thomas, 2026-12-14). */
+  | { type: "doorSplinter"; x: number; y: number; iron: boolean }
   | { type: "fountain"; healed: number }
   | { type: "blessEnd" }
   /** Gluck : le héros arrive à côté de lui (la conversation s'ouvre), ou il s'en va. */

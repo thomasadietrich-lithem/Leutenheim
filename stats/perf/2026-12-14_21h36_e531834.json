@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-14T21:36:01.258Z",
+ "commit": "e531834",
+ "note": "Sensation des coups : arrêt sur image à chaque coup, recul, éclair blanc, éclat, gerbe de sang et éclaboussures au sol",
+ "logic": {
+  "tickMs": 2.26,
+  "lightMs": 0.99,
+  "visionMs": 0.21
+ },
+ "scenes": {
+  "immobile": {
+   "n": 97,
+   "avg": 25.3,
+   "p95": 33.4,
+   "max": 50.1,
+   "fps": 40,
+   "js": 9
+  },
+  "marche": {
+   "n": 190,
+   "avg": 26.2,
+   "p95": 33.4,
+   "max": 66.6,
+   "fps": 38,
+   "js": 10
+  },
+  "retour": {
+   "n": 204,
+   "avg": 24.4,
+   "p95": 33.4,
+   "max": 33.4,
+   "fps": 41,
+   "js": 6
+  },
+  "zoom": {
+   "n": 138,
+   "avg": 17.8,
+   "p95": 33.3,
+   "max": 50.1,
+   "fps": 56,
+   "js": 17
+  },
+  "combat": {
+   "n": 222,
+   "avg": 17.6,
+   "p95": 16.8,
+   "max": 66.6,
+   "fps": 57,
+   "js": 19
+  },
+  "donjon": {
+   "n": 277,
+   "avg": 18,
+   "p95": 33.3,
+   "max": 83.4,
+   "fps": 56,
+   "js": 20
+  }
+ },
+ "errors": []
+}

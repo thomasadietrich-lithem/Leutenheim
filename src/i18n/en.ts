@@ -2867,4 +2867,7 @@ export const EN: Record<string, string> = {
   "La fourche de Grum, solide et bien droite. Elle tient l'ennemi à distance, comme une lance.": "Grum's pitchfork, sturdy and straight. It keeps enemies at a distance, like a spear.",
   "· départ : {0}": "· starting: {0}",
   "Cave Roller peut envoyer des statistiques anonymes (étages atteints, causes de mort, quêtes) pour aider à améliorer le jeu. Rien de personnel. Vous pourrez changer d'avis dans les Paramètres.": "Cave Roller can send anonymous statistics (floors reached, causes of death, quests) to help improve the game. Nothing personal. You can change your mind in Settings.",
+  "Impact des coups : {0}": "Hit impact: {0}",
+  "léger": "light",
+  "fort": "strong",
 };

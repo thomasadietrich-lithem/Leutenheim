@@ -114,7 +114,9 @@ const menu = $("menu");
 // ---------- Options (mémorisées sur l'appareil quand c'est possible) ----------
 
 /** Réglages (Thomas, 2026-11-12) : bruitages et musique séparés ; langue (français ou anglais). */
-const options = { sound: true, music: true, blood: true, lang: "fr" as "fr" | "en", soundLevel: 4, musicLevel: 4, soundOn: true, musicOn: true };
+const options = { sound: true, music: true, blood: true, lang: "fr" as "fr" | "en", soundLevel: 4, musicLevel: 4, soundOn: true, musicOn: true, impact: 1 as 0 | 1 | 2 };
+/** Réglage « Impact » (Thomas, 2026-12-14) : léger, normal, fort. Il règle l'arrêt sur image, le recul, l'éclair et la gerbe. */
+const IMPACT_SCALE = [0.6, 1, 1.5] as const;
 try {
   const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "{}") as Partial<typeof options>;
   Object.assign(options, saved);
@@ -176,6 +178,7 @@ function applyAudio(): void {
 applyAudio();
 const renderer = new Renderer(canvas);
 renderer.setBlood(options.blood);
+renderer.setImpact(options.impact);
 
 // ---------- État de l'affichage ----------
 
@@ -808,8 +811,18 @@ function reveal(e: GameEvent): void {
     if (foe && r.hit && r.soaked) renderer.addFloatingText(e.target.x, e.target.y, `Défense −${r.soaked}`, "#9fc8ff");
     if (r.hit) lastBlowFrom.set(e.target.id, { x: e.attacker.x, y: e.attacker.y });
     if (!foe && r.hit && !e.ranged) fight.melee = true;
-    // Critique du héros : l'image s'arrête un dixième de seconde. Gros coup encaissé : l'écran tremble.
-    if (r.critical && !foe) hitStop = Math.max(hitStop, HIT_STOP_MS);
+    // SENSATION DU COUP (Thomas, 2026-12-14) : à chaque coup qui porte, l'image se fige un instant au contact (plus
+    // longtemps pour une arme lourde ou un critique), la cible recule et blanchit, un éclat jaillit au point d'impact.
+    const meleeDef = !foe && !e.ranged ? game.weapon("melee") : undefined;
+    const weighty = !!meleeDef && meleeDef.speed === "slow";
+    if (r.hit && r.damage > 0) {
+      const scale = IMPACT_SCALE[options.impact];
+      const stop = r.critical ? HIT_STOP_MS : weighty ? 80 : e.ranged ? 30 : foe ? 40 : 55;
+      hitStop = Math.max(hitStop, stop * scale);
+      const power = e.ranged ? 0.6 : r.critical ? 1.8 : weighty ? 1.4 : 1;
+      renderer.addImpact(e.target.id, e.attacker.x, e.attacker.y, e.target.x, e.target.y, power, foe ? "#ffb0a0" : r.critical ? "#ffd75e" : "#ffffff");
+    }
+    // Gros coup encaissé : l'écran tremble.
     if (foe && r.hit && r.damage >= Math.max(3, game.hero.maxHp * 0.2)) renderer.shake(r.critical ? 1.3 : 1);
     else if (foe && r.critical) renderer.shake(0.7);
     // Raté de peu, au contact : la lame ricoche sur l'armure (étincelles, tintement).
@@ -817,8 +830,8 @@ function reveal(e: GameEvent): void {
     if (deflected) renderer.addSparks(e.target.x, e.target.y, e.attacker.x, e.attacker.y);
     if (!foe && r.hit) renderer.monsterHurt(e.target.id);
     if (r.hit && r.damage > 0) {
-      const bloodColor = e.target.kind === "monster" ? (MONSTERS[e.target.defId as keyof typeof MONSTERS]?.blood ?? "red") : "red";
-      renderer.addBloodBurst(e.target.x, e.target.y, e.attacker.x, e.attacker.y, bloodColor);
+      const def = e.target.kind === "monster" ? MONSTERS[e.target.defId as keyof typeof MONSTERS] : undefined;
+      renderer.addBloodBurst(e.target.x, e.target.y, e.attacker.x, e.attacker.y, def?.blood ?? "red", r.damage * (r.critical ? 1.5 : 1), def?.family === "morts");
     }
     if (foe && r.hit) {
       renderer.heroHurt();
@@ -1450,8 +1463,11 @@ function reveal(e: GameEvent): void {
       renderer.addFloatingText(e.target.x, e.target.y, e.hit ? `-${e.damage}` : "Raté", e.hit ? "#ffb08a" : "#a8a2c0");
       if (e.hit) {
         renderer.monsterHurt(e.target.id);
-        const bloodColor = MONSTERS[e.target.defId as keyof typeof MONSTERS]?.blood ?? "red";
-        if (e.damage > 0) renderer.addBloodBurst(e.target.x, e.target.y, e.attacker.x, e.attacker.y, bloodColor);
+        const def = MONSTERS[e.target.defId as keyof typeof MONSTERS];
+        if (e.damage > 0) {
+          renderer.addImpact(e.target.id, e.attacker.x, e.attacker.y, e.target.x, e.target.y, e.ranged ? 0.6 : 1, "#ffb0a0");
+          renderer.addBloodBurst(e.target.x, e.target.y, e.attacker.x, e.attacker.y, def?.blood ?? "red", e.damage, def?.family === "morts");
+        }
       }
       sfx.play(e.hit ? "hit" : "miss");
     }
@@ -4159,6 +4175,7 @@ function showScreen(screen: Screen | null): void {
   renderResumeButton();
   if (screen === "settings") showSettingsPane(settingsPane);
   $("settings-blood").textContent = tr(`Sang : ${options.blood ? "oui" : "non"}`);
+  $("settings-impact").textContent = tr(`Impact des coups : ${["léger", "normal", "fort"][options.impact]}`);
   // Statistiques anonymes : le réglage n'apparaît que lorsque l'adresse d'envoi est réglée.
   $("settings-stats").hidden = !TELEMETRY.url;
   $("settings-stats").textContent = tr(`Statistiques : ${stats.consent() === "yes" ? "oui" : "non"}`);
@@ -4630,6 +4647,13 @@ button("stats-yes", () => {
 button("stats-no", () => {
   stats.setConsent("no");
   $("stats-ask").hidden = true;
+});
+button("settings-impact", () => {
+  options.impact = ((options.impact + 1) % 3) as 0 | 1 | 2;
+  renderer.setImpact(options.impact);
+  saveOptions();
+  sfx.play("hit");
+  showScreen("settings");
 });
 button("settings-blood", () => {
   options.blood = !options.blood;

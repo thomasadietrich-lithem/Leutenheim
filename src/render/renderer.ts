@@ -347,7 +347,18 @@ export class Renderer {
   private stoneAt = new Map<number, number>();
   private floats: FloatingText[] = [];
   /** Gouttes qui jaillissent d'un personnage touché (micro-animation), et ondes du bruit. */
-  private drops: { x: number; y: number; vx: number; vy: number; color: string; age: number; life: number }[] = [];
+  private drops: { x: number; y: number; vx: number; vy: number; color: string; age: number; life: number; splat?: number }[] = [];
+
+  // ---------- Sensation des coups (Thomas, 2026-12-14 : latence, éclair blanc, recul, vraies giclures) ----------
+  /** Force des effets de coup : 0,6 léger, 1 normal, 1,5 fort (réglage « Impact »). */
+  private impactScale = 1;
+  /** Qui vient d'encaisser : sens du coup (de l'attaquant vers lui), âge (ms) et force. */
+  private impacts = new Map<number, { dx: number; dy: number; age: number; power: number }>();
+  /** Éclats au point d'impact. */
+  private bursts: { x: number; y: number; age: number; color: string; power: number }[] = [];
+  /** Petites éclaboussures au sol, par étage (en cases, fractionnaires) : seulement à l'écran, pas dans la sauvegarde. */
+  private splats = new Map<number, { x: number; y: number; s: number; color: string }[]>();
+  private splatDepth = 0;
   /** Réglage « Sang » (Thomas, 2026-11-14) : sans lui, ni taches de sang ni gouttes (les flaques de potion restent). */
   private showBlood = true;
 
@@ -521,6 +532,61 @@ export class Renderer {
 
   heroHurt(): void {
     this.hurtAge = 0;
+  }
+
+  setImpact(level: 0 | 1 | 2): void {
+    this.impactScale = [0.6, 1, 1.5][level];
+  }
+
+  /**
+   * UN COUP PORTE : la cible part un peu en arrière (à l'opposé du coup) puis revient, sa silhouette passe au blanc
+   * deux ou trois images, et un éclat jaillit au point de contact. `power` : 1 un coup normal, 1,4 une arme lourde,
+   * 1,8 un critique, 0,6 une flèche. Purement visuel : la case ne change pas.
+   */
+  addImpact(id: number, fromX: number, fromY: number, x: number, y: number, power: number, color = "#ffffff"): void {
+    const len = Math.hypot(x - fromX, y - fromY) || 1;
+    const dx = (x - fromX) / len;
+    const dy = (y - fromY) / len;
+    const k = power * this.impactScale;
+    this.impacts.set(id, { dx, dy, age: 0, power: k });
+    this.bursts.push({ x: x + 0.5 - dx * 0.32, y: y + 0.42 - dy * 0.32, age: 0, color, power: k });
+  }
+
+  /** Décalage du recul (en cases) : il part vite (45 ms), puis revient en douceur. */
+  private recoil(id: number): Point {
+    const im = this.impacts.get(id);
+    if (!im) return { x: 0, y: 0 };
+    const OUT = 45;
+    const BACK = 200;
+    const t = im.age;
+    const a = t < OUT ? t / OUT : t < BACK ? Math.pow(1 - (t - OUT) / (BACK - OUT), 2) : 0;
+    const d = Math.min(0.3, 0.15 * im.power) * a;
+    return { x: im.dx * d, y: im.dy * d };
+  }
+
+  /** La silhouette est blanche (filtre) pendant l'éclair : 50 à 90 ms selon la force. */
+  private flashing(id: number): boolean {
+    const im = this.impacts.get(id);
+    return !!im && im.age < Math.min(95, 45 + 22 * im.power);
+  }
+  /** Pendant l'éclair, les dessins (héros, monstres) sortent en blanc pur, à la forme exacte de la silhouette. */
+  private whiteOut = false;
+  private whites = new WeakMap<Record<string, string>, Record<string, string>>();
+  private whiteOf(palette: Record<string, string>): Record<string, string> {
+    let w = this.whites.get(palette);
+    if (!w) {
+      // Blanc pur, sauf le contour très sombre (la forme reste lisible) et les pixels translucides (ombre, lueur), gardés.
+      w = Object.fromEntries(
+        Object.entries(palette).map(([k, c]) => {
+          if (!c.startsWith("#") || c.length > 7) return [k, c];
+          const n = parseInt(c.slice(1).padEnd(6, "0"), 16);
+          const lum = (0.3 * ((n >> 16) & 255) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255;
+          return [k, lum < 0.14 ? c : "#ffffff"];
+        }),
+      );
+      this.whites.set(palette, w);
+    }
+    return w;
   }
 
   /** L'écran tremble (1 = un gros coup encaissé ; il retombe en un tiers de seconde). */
@@ -697,6 +763,7 @@ export class Renderer {
 
   /** Une image de sprite (rangées de lettres) peinte une fois pour toutes sur un petit canevas 16×16. */
   private sprite(rows: readonly string[], palette: Record<string, string> = GUERRIER_PALETTE): HTMLCanvasElement {
+    if (this.whiteOut) palette = this.whiteOf(palette);
     let byRows = this.spriteCache.get(palette);
     if (!byRows) {
       byRows = new Map();
@@ -1681,7 +1748,8 @@ export class Renderer {
     const facing: Facing = m.facing ?? this.monsterFacing.get(m.id) ?? "down";
     this.monsterFacing.set(m.id, facing);
     const dir = facing === "down" ? "Down" : facing === "up" ? "Up" : "Side";
-    const hurt = (this.monsterHurtAge.get(m.id) ?? Infinity) < HURT_MS;
+    // Pendant l'éclair blanc, la pose normale (la pose « touché » a une gerbe autour qui ferait une tache blanche).
+    const hurt = (this.monsterHurtAge.get(m.id) ?? Infinity) < HURT_MS && !this.flashing(m.id);
     // Le reflet (salle des miroirs, 2026-11-26) : le héros lui-même, bleuté et un peu transparent.
     if (m.defId === "reflet" && this.lastHeroLook) {
       const F = this.lastHeroLook.frames;
@@ -2108,6 +2176,8 @@ export class Renderer {
 
   private drawGaze(cx: number, cy: number, facing: Facing, alerted: boolean, vision: number): void {
     const { ctx, tile } = this;
+    // Pendant l'éclair blanc d'un coup, seule la silhouette blanchit : pas l'éventail.
+    if (this.whiteOut) return;
     const angle = facing === "right" ? 0 : facing === "down" ? Math.PI / 2 : facing === "left" ? Math.PI : -Math.PI / 2;
     // Exactement l'éventail de la partie (Thomas : « l'angle de vue doit correspondre au ? et au ! ») : même ouverture,
     // et il va jusqu'au bout de sa vue, en s'effaçant (très discret).
@@ -2147,7 +2217,7 @@ export class Renderer {
     scale = 1,
   ): void {
     const { ctx, tile } = this;
-    if (shadow) {
+    if (shadow && !this.whiteOut) {
       ctx.fillStyle = "rgba(10,8,16,0.45)";
       ctx.beginPath();
       ctx.ellipse(cx, cy + tile * 0.36, tile * 0.26, tile * 0.09, 0, 0, Math.PI * 2);
@@ -2169,24 +2239,67 @@ export class Renderer {
   }
 
   /** Un personnage est touché : quelques gouttes jaillissent et retombent (rouge ; jaune pour un Kobold, noir pour une araignée). */
-  addBloodBurst(x: number, y: number, fromX: number, fromY: number, color: StainColor): void {
-    if (!this.showBlood) return;
-    const dx = Math.sign(x - fromX) || (Math.random() - 0.5);
-    const dy = Math.sign(y - fromY) || (Math.random() - 0.5);
-    const shades =
-      color === "green" ? ["#4f8e1e", "#8ccc3a", "#2a5a12"]
+  addBloodBurst(x: number, y: number, fromX: number, fromY: number, color: StainColor, damage = 3, bones = false): void {
+    if (!this.showBlood && !bones) return;
+    const len = Math.hypot(x - fromX, y - fromY);
+    const dx = len ? (x - fromX) / len : Math.random() - 0.5;
+    const dy = len ? (y - fromY) / len : Math.random() - 0.5;
+    const shades = bones
+      ? ["#e8e0cc", "#b8ae96", "#8a8070"]
+      : color === "green" ? ["#4f8e1e", "#8ccc3a", "#2a5a12"]
       : color === "yellow" ? ["#c8a818", "#f0d84a", "#8a7210"]
       : color === "black" ? ["#2a2630", "#5a5466", "#0c0a0e"]
       : color === "soot" ? ["#2a2630", "#3a3a50", "#0c0a0e"]
       : ["#b0202a", "#e04048", "#7a0e14"];
-    for (let i = 0; i < 9; i++) {
-      const spread = (Math.random() - 0.5) * 1.6;
+    // VRAIES GICLURES (Thomas, 2026-12-14) : une gerbe en cône dans le sens du coup, d'autant plus fournie que le coup
+    // est fort ; chaque goutte laisse une petite éclaboussure là où elle retombe (sous la victime et sur les dalles
+    // derrière elle). Un mort (squelette, gisant) lâche des éclats d'os, sans tache.
+    const n = Math.round(Math.min(30, 8 + damage * 2.2) * Math.min(1.4, this.impactScale));
+    for (let i = 0; i < n; i++) {
+      const spread = (Math.random() - 0.5) * 1.3;
+      const speed = 0.6 + Math.random() * (1.2 + damage * 0.12);
+      const vx = (dx - dy * spread) * speed;
+      const vy = (dy + dx * spread) * speed;
       this.drops.push({
-        x: x + 0.5, y: y + 0.45,
-        vx: (dx + spread * Math.abs(dy || 1) * 0.6) * (1.2 + Math.random() * 1.4),
-        vy: (dy + spread * Math.abs(dx || 1) * 0.6) * (1.2 + Math.random() * 1.4) - 1.6,
-        color: shades[i % 3], age: 0, life: 260 + Math.random() * 180,
+        x: x + 0.5 + (Math.random() - 0.5) * 0.2, y: y + 0.45,
+        vx, vy: vy - 1.2 - Math.random() * 0.8,
+        color: shades[i % 3], age: 0, life: 240 + Math.random() * 200,
+        splat: bones ? undefined : i % 3 === 2 ? 2 : 1,
       });
+    }
+    // La flaque sous la victime : quelques gouttes posées tout de suite, plus pour un gros coup.
+    if (!bones) {
+      for (let i = 0; i < Math.min(8, 2 + damage); i++) {
+        this.addSplat(x + 0.5 + dx * 0.12 + (Math.random() - 0.5) * 0.5, y + 0.62 + dy * 0.12 + (Math.random() - 0.5) * 0.3, 1 + (Math.random() < 0.4 ? 1 : 0), shades[i % 2 === 0 ? 0 : 2]);
+      }
+    }
+  }
+
+  /** Une éclaboussure posée au sol (en cases). Au plus 400 par étage : les plus vieilles s'en vont. */
+  private addSplat(x: number, y: number, s: number, color: string): void {
+    let list = this.splats.get(this.splatDepth);
+    if (!list) this.splats.set(this.splatDepth, (list = []));
+    list.push({ x, y, s, color });
+    if (list.length > 400) list.splice(0, list.length - 400);
+  }
+
+  /** Les éclaboussures de l'étage, sur le sol exploré (sous les voiles d'ombre, qui les assombrissent). */
+  private drawSplats(game: Game, ox: number, oy: number): void {
+    this.splatDepth = game.depth;
+    const list = this.splats.get(game.depth);
+    if (!list || !this.showBlood) return;
+    const { ctx, tile } = this;
+    const px = tile / 16;
+    for (const s of list) {
+      const cx = Math.floor(s.x);
+      const cy = Math.floor(s.y);
+      if (!game.isExplored(cx, cy) || !game.map.isWalkable(cx, cy)) continue;
+      const sx = ox + s.x * tile;
+      const sy = oy + s.y * tile;
+      if (sx < -tile || sy < -tile || sx > this.width + tile || sy > this.height + tile) continue;
+      ctx.fillStyle = s.color;
+      const w = Math.max(1, Math.round(px * s.s));
+      ctx.fillRect(Math.round(sx / px) * px, Math.round(sy / px) * px, w, w);
     }
   }
 
@@ -2431,6 +2544,7 @@ export class Renderer {
     this.bowAge += dt;
     this.hurtAge += dt;
     for (const [id, age] of this.monsterHurtAge) this.monsterHurtAge.set(id, age + dt);
+    for (const [id, im] of this.impacts) if ((im.age += dt) > 260) this.impacts.delete(id);
     this.corpses = this.corpses.filter((c) => (c.age += dt) < CORPSE_MS);
     const shown = (a: Actor): Point => {
       const sl = this.slideAt(a.id);
@@ -2443,6 +2557,12 @@ export class Renderer {
         const push = 0.32 * Math.sin((Math.PI * s.age) / SLASH_MS);
         p.x += Math.sign(s.x - s.fromX) * push;
         p.y += Math.sign(s.y - s.fromY) * push;
+      }
+      // Recul du coup encaissé (pas pour le héros ici : la caméra le suit ; son recul est ajouté au dessin).
+      if (a.kind === "monster") {
+        const r = this.recoil(a.id);
+        p.x += r.x;
+        p.y += r.y;
       }
       return p;
     };
@@ -2498,6 +2618,7 @@ export class Renderer {
       for (let cx = Math.floor(x0 / CHUNK); cx <= Math.floor(x1 / CHUNK); cx++) this.drawChunk(game, cx, cy, ox, oy, stains);
     }
     ctx.imageSmoothingEnabled = smoothBefore;
+    this.drawSplats(game, ox, oy);
     // 2) Les voiles d'ombre et de lumière, regroupés par teinte : un seul remplissage par teinte (et non un par case).
     // Les opacités sont arrondies au 1/64 : invisible à l'œil, mais bien moins de teintes différentes.
     const veils = new Map<string, Path2D>();
@@ -2820,164 +2941,170 @@ export class Renderer {
     for (const s of this.slides) if (game.monsters.includes(s.actor) && !seen.includes(s.actor)) seen.push(s.actor);
     this.drawTorchShadows(game, seen, shown, ox, oy, flicker);
     for (const m of seen) {
-      const p = shown(m);
-      // Un objet lancé vole encore vers lui : ni gel, ni pierre, ni feu, ni bulles d'état avant l'impact (Thomas, 2026-11-27).
-      const held = this.isHeld(m.x, m.y);
-      const stone = !!m.petrified && !held;
-      const cx = ox + (p.x + 0.5) * tile;
-      const cy = oy + (p.y + 0.5) * tile;
-      const r = tile * 0.36;
-      // Le battant du Carillon est dessiné avec lui.
-      if (game.isInert(m)) continue;
-      // Boss de la section 3 : les morceaux du Colosse sont dessinés avec lui (le crâne qui se charge allume sa ligne).
-      if (m.defId === "brasColosse" || m.defId === "craneColosse") {
-        if (m.beam) {
-          const a = 0.22 + 0.16 * Math.sin(this.time / 90);
-          for (const c of m.beam) {
-            ctx.fillStyle = `rgba(191,224,255,${a.toFixed(2)})`;
-            ctx.fillRect(ox + c.x * tile, oy + c.y * tile, tile, tile);
-            ctx.strokeStyle = `rgba(255,255,255,${(a + 0.3).toFixed(2)})`;
-            ctx.lineWidth = Math.max(1, tile * 0.05);
-            ctx.strokeRect(ox + (c.x + 0.08) * tile, oy + (c.y + 0.08) * tile, tile * 0.84, tile * 0.84);
+      // Éclair blanc du coup encaissé (Thomas, 2026-12-14) : toute la silhouette passe au blanc deux ou trois images.
+      this.whiteOut = this.flashing(m.id) && !m.petrified && !m.frozen;
+      try {
+        const p = shown(m);
+        // Un objet lancé vole encore vers lui : ni gel, ni pierre, ni feu, ni bulles d'état avant l'impact (Thomas, 2026-11-27).
+        const held = this.isHeld(m.x, m.y);
+        const stone = !!m.petrified && !held;
+        const cx = ox + (p.x + 0.5) * tile;
+        const cy = oy + (p.y + 0.5) * tile;
+        const r = tile * 0.36;
+        // Le battant du Carillon est dessiné avec lui.
+        if (game.isInert(m)) continue;
+        // Boss de la section 3 : les morceaux du Colosse sont dessinés avec lui (le crâne qui se charge allume sa ligne).
+        if (m.defId === "brasColosse" || m.defId === "craneColosse") {
+          if (m.beam) {
+            const a = 0.22 + 0.16 * Math.sin(this.time / 90);
+            for (const c of m.beam) {
+              ctx.fillStyle = `rgba(191,224,255,${a.toFixed(2)})`;
+              ctx.fillRect(ox + c.x * tile, oy + c.y * tile, tile, tile);
+              ctx.strokeStyle = `rgba(255,255,255,${(a + 0.3).toFixed(2)})`;
+              ctx.lineWidth = Math.max(1, tile * 0.05);
+              ctx.strokeRect(ox + (c.x + 0.08) * tile, oy + (c.y + 0.08) * tile, tile * 0.84, tile * 0.84);
+            }
           }
+          if ((this.monsterHurtAge.get(m.id) ?? Infinity) < HURT_MS) {
+            ctx.fillStyle = "rgba(255,255,255,0.3)";
+            ctx.fillRect(ox + p.x * tile, oy + p.y * tile, tile, tile);
+          }
+          continue;
         }
-        if ((this.monsterHurtAge.get(m.id) ?? Infinity) < HURT_MS) {
-          ctx.fillStyle = "rgba(255,255,255,0.3)";
-          ctx.fillRect(ox + p.x * tile, oy + p.y * tile, tile, tile);
+        if (m.defId === "colosse") {
+          const parts = game.colossusParts(m);
+          const head = game.monsters.find((o) => o.defId === "craneColosse");
+          const name = parts.armL && parts.armR && parts.head && head?.beam ? "co_charge" : `co_${+parts.armL}${+parts.armR}${+parts.head}`;
+          const art = PRETRESSE[name];
+          this.drawBig(art.rows, art.palette, ox + (p.x + 1.5) * tile, oy + (p.y + 2) * tile, false);
+          if ((this.monsterHurtAge.get(m.id) ?? Infinity) < HURT_MS) {
+            ctx.fillStyle = "rgba(255,255,255,0.18)";
+            ctx.fillRect(ox + p.x * tile, oy + p.y * tile, tile * 3, tile * 3);
+          }
+          if (!held) this.drawStatusBubbles(m, ox + (p.x + 1.5) * tile, oy + (p.y - 0.6) * tile, false);
+          continue;
         }
-        continue;
-      }
-      if (m.defId === "colosse") {
-        const parts = game.colossusParts(m);
-        const head = game.monsters.find((o) => o.defId === "craneColosse");
-        const name = parts.armL && parts.armR && parts.head && head?.beam ? "co_charge" : `co_${+parts.armL}${+parts.armR}${+parts.head}`;
-        const art = PRETRESSE[name];
-        this.drawBig(art.rows, art.palette, ox + (p.x + 1.5) * tile, oy + (p.y + 2) * tile, false);
-        if ((this.monsterHurtAge.get(m.id) ?? Infinity) < HURT_MS) {
-          ctx.fillStyle = "rgba(255,255,255,0.18)";
-          ctx.fillRect(ox + p.x * tile, oy + p.y * tile, tile * 3, tile * 3);
+        if (m.defId === "pretresse") {
+          const beat = (ms: number, n: number) => Math.floor(Math.abs(this.time) / ms) % n;
+          const name = m.hp <= 0 ? "pr_dead" : m.stunned ? "pr_dazed" : m.chanting ? `pr_chant${beat(260, 2)}` : game.bossWellTarget() ? "pr_call" : m.aloft ? `pr_chant${beat(400, 2)}` : `pr_idle${beat(600, 2)}`;
+          const art = PRETRESSE[name];
+          const lift = m.aloft ? tile * (0.6 + 0.08 * Math.sin(this.time / 300)) : 0;
+          if (m.aloft) {
+            const g = ctx.createRadialGradient(cx, cy, tile * 0.2, cx, cy, tile * 1.4);
+            g.addColorStop(0, "rgba(220,236,255,0.55)");
+            g.addColorStop(1, "rgba(220,236,255,0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(cx - tile * 1.5, cy - tile * 2, tile * 3, tile * 3.5);
+          }
+          if (game.heroEdgeShown(m)) {
+            ctx.strokeStyle = `rgba(255,215,94,${(0.55 + 0.4 * Math.sin(this.time / 160)).toFixed(2)})`;
+            ctx.lineWidth = Math.max(2, tile * 0.07);
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + tile * 0.36, tile * 0.45, tile * 0.16, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          if (stone) this.ctx.filter = m.frozen ? "grayscale(1) sepia(1) hue-rotate(170deg) saturate(2.5) brightness(1.2)" : "grayscale(1) brightness(1.1)";
+          // Plus petite (Thomas, 2026-11-21 : « elle se superpose au mob, le sprite semble trop grand ») : ×0,7, environ une
+          // case de large et une case et demie de haut.
+          this.drawBig(art.rows, art.palette, cx, oy + p.y * tile - lift, game.hero.x < m.x, 0.7);
+          this.ctx.filter = "none";
+          if ((this.monsterHurtAge.get(m.id) ?? Infinity) < HURT_MS) {
+            ctx.fillStyle = "rgba(255,255,255,0.2)";
+            ctx.fillRect(cx - tile * 0.55, oy + (p.y - 0.5) * tile - lift, tile * 1.1, tile * 1.5);
+          }
+          if (!held) this.drawStatusBubbles(m, cx, oy + (p.y - 0.8) * tile - lift, !!m.burning);
+          continue;
         }
-        if (!held) this.drawStatusBubbles(m, ox + (p.x + 1.5) * tile, oy + (p.y - 0.6) * tile, false);
-        continue;
-      }
-      if (m.defId === "pretresse") {
-        const beat = (ms: number, n: number) => Math.floor(Math.abs(this.time) / ms) % n;
-        const name = m.hp <= 0 ? "pr_dead" : m.stunned ? "pr_dazed" : m.chanting ? `pr_chant${beat(260, 2)}` : game.bossWellTarget() ? "pr_call" : m.aloft ? `pr_chant${beat(400, 2)}` : `pr_idle${beat(600, 2)}`;
-        const art = PRETRESSE[name];
-        const lift = m.aloft ? tile * (0.6 + 0.08 * Math.sin(this.time / 300)) : 0;
-        if (m.aloft) {
-          const g = ctx.createRadialGradient(cx, cy, tile * 0.2, cx, cy, tile * 1.4);
-          g.addColorStop(0, "rgba(220,236,255,0.55)");
-          g.addColorStop(1, "rgba(220,236,255,0)");
-          ctx.fillStyle = g;
-          ctx.fillRect(cx - tile * 1.5, cy - tile * 2, tile * 3, tile * 3.5);
+        // Un boss gelé ou pétrifié se voit (Thomas, 2026-11-21) : bleu glacé ou gris, comme les autres monstres.
+        if (m.boss && stone) this.ctx.filter = m.frozen ? "grayscale(1) sepia(1) hue-rotate(170deg) saturate(2.5) brightness(1.2)" : "grayscale(1) brightness(1.1)";
+        if (m.boss && m.defId === "carillon") {
+          this.drawCarillon(m, ox + (p.x + 1.5) * tile, oy + p.y * tile, game.heroEdgeShown(m));
+          this.ctx.filter = "none";
+          const burning = !!m.burning || cellsOf(m).some((c) => game.isBurning(c.x, c.y));
+          if (!held) this.drawStatusBubbles(m, ox + (p.x + 1.5) * tile, oy + (p.y + 0.2) * tile, burning);
+          continue;
         }
+        if (m.boss) {
+          // La Tisseuse : 2 × 2 cases ; son dessin est centré sur son carré.
+          this.drawQueen(m, ox + (p.x + 1) * tile, oy + (p.y + 1) * tile, progress, game.heroEdgeShown(m));
+          this.ctx.filter = "none";
+          const burning = !!m.burning || cellsOf(m).some((c) => game.isBurning(c.x, c.y));
+          if (m.burning && !burning && !held) this.drawFlames(ox + p.x * tile + tile / 2, oy + p.y * tile + tile / 2, m.id, 1.2);
+          if (!held) this.drawStatusBubbles(m, ox + (p.x + 1) * tile, oy + (p.y + 0.6) * tile, burning);
+          continue;
+        }
+        // Section 4 : la Vespère bat des ailes et flotte (une ombre légère au sol, sauf au-dessus du vide).
+        if (m.defId === "vespere") {
+          const art = NUIT[`vespere${Math.floor(Math.abs(this.time) / 140) % 2}`];
+          const bob = Math.sin(this.time / 220 + m.id) * tile * 0.06;
+          if (game.map.get(m.x, m.y) !== Tile.Chasm) {
+            ctx.fillStyle = "rgba(0,0,0,0.25)";
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + tile * 0.38, tile * 0.3, tile * 0.08, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (stone) this.ctx.filter = m.frozen ? "grayscale(1) sepia(1) hue-rotate(170deg) saturate(2.5) brightness(1.2)" : "grayscale(1) brightness(1.1)";
+          this.drawMonsterSprite(art.rows, cx, cy - tile * 0.15 + bob, game.hero.x < m.x, true, art.palette);
+          this.ctx.filter = "none";
+          if ((this.monsterHurtAge.get(m.id) ?? Infinity) < HURT_MS) {
+            ctx.fillStyle = "rgba(255,255,255,0.2)";
+            ctx.fillRect(cx - tile * 0.5, cy - tile * 0.6, tile, tile * 0.9);
+          }
+          if (!held) this.drawStatusBubbles(m, cx, cy - tile * 0.2, !!m.burning);
+        } else if (m.defId === "schrat" || m.defId === "araignee" || m.defId === "frondeur" || m.defId === "reflet" || MOBS_SET[m.defId]) {
+          const advantage = game.heroEdgeShown(m);
+          if (advantage) {
+            // Liseré doré qui palpite au sol : le héros aurait l'avantage en l'attaquant maintenant.
+            ctx.strokeStyle = `rgba(255,215,94,${(0.55 + 0.4 * Math.sin(this.time / 160)).toFixed(2)})`;
+            ctx.lineWidth = Math.max(2, tile * 0.07);
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + tile * 0.36, tile * 0.38, tile * 0.14, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          // Pétrifié : gris, et figé (l'horloge de son animation s'arrête).
+          const now = this.time;
+          if (stone) {
+            // Gelé (potion de gel) : bleu glacé ; pétrifié : gris.
+            this.ctx.filter = m.frozen ? "grayscale(1) sepia(1) hue-rotate(170deg) saturate(2.5) brightness(1.2)" : "grayscale(1) brightness(1.1)";
+            if (!this.stoneAt.has(m.id)) this.stoneAt.set(m.id, now);
+            this.time = this.stoneAt.get(m.id)!;
+          } else this.stoneAt.delete(m.id);
+          this.drawMonster(m, cx, cy, progress);
+          this.time = now;
+          this.ctx.filter = "none";
+          const burning = !!m.burning || game.isBurning(m.x, m.y);
+          if (m.burning && !game.isBurning(m.x, m.y) && !held) this.drawFlames(cx - tile / 2, cy - tile / 2, m.id, 0.9, 3);
+          if (!held) this.drawStatusBubbles(m, cx, cy, burning);
+        } else {
+        ctx.fillStyle = MONSTERS[m.defId as keyof typeof MONSTERS]?.color ?? "#c04040";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx + r, cy);
+        ctx.lineTo(cx, cy + r);
+        ctx.lineTo(cx - r, cy);
+        ctx.closePath();
+        ctx.fill();
+        // Liseré doré qui palpite : le héros aurait l'avantage en l'attaquant maintenant.
         if (game.heroEdgeShown(m)) {
           ctx.strokeStyle = `rgba(255,215,94,${(0.55 + 0.4 * Math.sin(this.time / 160)).toFixed(2)})`;
           ctx.lineWidth = Math.max(2, tile * 0.07);
-          ctx.beginPath();
-          ctx.ellipse(cx, cy + tile * 0.36, tile * 0.45, tile * 0.16, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
-        if (stone) this.ctx.filter = m.frozen ? "grayscale(1) sepia(1) hue-rotate(170deg) saturate(2.5) brightness(1.2)" : "grayscale(1) brightness(1.1)";
-        // Plus petite (Thomas, 2026-11-21 : « elle se superpose au mob, le sprite semble trop grand ») : ×0,7, environ une
-        // case de large et une case et demie de haut.
-        this.drawBig(art.rows, art.palette, cx, oy + p.y * tile - lift, game.hero.x < m.x, 0.7);
-        this.ctx.filter = "none";
-        if ((this.monsterHurtAge.get(m.id) ?? Infinity) < HURT_MS) {
-          ctx.fillStyle = "rgba(255,255,255,0.2)";
-          ctx.fillRect(cx - tile * 0.55, oy + (p.y - 0.5) * tile - lift, tile * 1.1, tile * 1.5);
         }
-        if (!held) this.drawStatusBubbles(m, cx, oy + (p.y - 0.8) * tile - lift, !!m.burning);
-        continue;
-      }
-      // Un boss gelé ou pétrifié se voit (Thomas, 2026-11-21) : bleu glacé ou gris, comme les autres monstres.
-      if (m.boss && stone) this.ctx.filter = m.frozen ? "grayscale(1) sepia(1) hue-rotate(170deg) saturate(2.5) brightness(1.2)" : "grayscale(1) brightness(1.1)";
-      if (m.boss && m.defId === "carillon") {
-        this.drawCarillon(m, ox + (p.x + 1.5) * tile, oy + p.y * tile, game.heroEdgeShown(m));
-        this.ctx.filter = "none";
-        const burning = !!m.burning || cellsOf(m).some((c) => game.isBurning(c.x, c.y));
-        if (!held) this.drawStatusBubbles(m, ox + (p.x + 1.5) * tile, oy + (p.y + 0.2) * tile, burning);
-        continue;
-      }
-      if (m.boss) {
-        // La Tisseuse : 2 × 2 cases ; son dessin est centré sur son carré.
-        this.drawQueen(m, ox + (p.x + 1) * tile, oy + (p.y + 1) * tile, progress, game.heroEdgeShown(m));
-        this.ctx.filter = "none";
-        const burning = !!m.burning || cellsOf(m).some((c) => game.isBurning(c.x, c.y));
-        if (m.burning && !burning && !held) this.drawFlames(ox + p.x * tile + tile / 2, oy + p.y * tile + tile / 2, m.id, 1.2);
-        if (!held) this.drawStatusBubbles(m, ox + (p.x + 1) * tile, oy + (p.y + 0.6) * tile, burning);
-        continue;
-      }
-      // Section 4 : la Vespère bat des ailes et flotte (une ombre légère au sol, sauf au-dessus du vide).
-      if (m.defId === "vespere") {
-        const art = NUIT[`vespere${Math.floor(Math.abs(this.time) / 140) % 2}`];
-        const bob = Math.sin(this.time / 220 + m.id) * tile * 0.06;
-        if (game.map.get(m.x, m.y) !== Tile.Chasm) {
-          ctx.fillStyle = "rgba(0,0,0,0.25)";
-          ctx.beginPath();
-          ctx.ellipse(cx, cy + tile * 0.38, tile * 0.3, tile * 0.08, 0, 0, Math.PI * 2);
-          ctx.fill();
+        if (!m.alerted) {
+          // « z » : il dort. « ? » : il se promène sans avoir remarqué le héros.
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `${Math.round(tile * 0.55)}px "VT323", "Courier New", monospace`;
+          ctx.fillText(m.asleep ? "z" : m.dance !== undefined ? "♪" : "?", cx + tile * 0.3, cy - tile * 0.3);
         }
-        if (stone) this.ctx.filter = m.frozen ? "grayscale(1) sepia(1) hue-rotate(170deg) saturate(2.5) brightness(1.2)" : "grayscale(1) brightness(1.1)";
-        this.drawMonsterSprite(art.rows, cx, cy - tile * 0.15 + bob, game.hero.x < m.x, true, art.palette);
-        this.ctx.filter = "none";
-        if ((this.monsterHurtAge.get(m.id) ?? Infinity) < HURT_MS) {
-          ctx.fillStyle = "rgba(255,255,255,0.2)";
-          ctx.fillRect(cx - tile * 0.5, cy - tile * 0.6, tile, tile * 0.9);
+        if (m.hp < m.maxHp && !held) {
+          ctx.fillStyle = COLORS.hpBack;
+          ctx.fillRect(cx - tile * 0.35, cy - tile * 0.48, tile * 0.7, tile * 0.08);
+          ctx.fillStyle = COLORS.hpFill;
+          ctx.fillRect(cx - tile * 0.35, cy - tile * 0.48, tile * 0.7 * Math.max(0, m.hp / m.maxHp), tile * 0.08);
         }
-        if (!held) this.drawStatusBubbles(m, cx, cy - tile * 0.2, !!m.burning);
-      } else if (m.defId === "schrat" || m.defId === "araignee" || m.defId === "frondeur" || m.defId === "reflet" || MOBS_SET[m.defId]) {
-        const advantage = game.heroEdgeShown(m);
-        if (advantage) {
-          // Liseré doré qui palpite au sol : le héros aurait l'avantage en l'attaquant maintenant.
-          ctx.strokeStyle = `rgba(255,215,94,${(0.55 + 0.4 * Math.sin(this.time / 160)).toFixed(2)})`;
-          ctx.lineWidth = Math.max(2, tile * 0.07);
-          ctx.beginPath();
-          ctx.ellipse(cx, cy + tile * 0.36, tile * 0.38, tile * 0.14, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        // Pétrifié : gris, et figé (l'horloge de son animation s'arrête).
-        const now = this.time;
-        if (stone) {
-          // Gelé (potion de gel) : bleu glacé ; pétrifié : gris.
-          this.ctx.filter = m.frozen ? "grayscale(1) sepia(1) hue-rotate(170deg) saturate(2.5) brightness(1.2)" : "grayscale(1) brightness(1.1)";
-          if (!this.stoneAt.has(m.id)) this.stoneAt.set(m.id, now);
-          this.time = this.stoneAt.get(m.id)!;
-        } else this.stoneAt.delete(m.id);
-        this.drawMonster(m, cx, cy, progress);
-        this.time = now;
-        this.ctx.filter = "none";
-        const burning = !!m.burning || game.isBurning(m.x, m.y);
-        if (m.burning && !game.isBurning(m.x, m.y) && !held) this.drawFlames(cx - tile / 2, cy - tile / 2, m.id, 0.9, 3);
-        if (!held) this.drawStatusBubbles(m, cx, cy, burning);
-      } else {
-      ctx.fillStyle = MONSTERS[m.defId as keyof typeof MONSTERS]?.color ?? "#c04040";
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - r);
-      ctx.lineTo(cx + r, cy);
-      ctx.lineTo(cx, cy + r);
-      ctx.lineTo(cx - r, cy);
-      ctx.closePath();
-      ctx.fill();
-      // Liseré doré qui palpite : le héros aurait l'avantage en l'attaquant maintenant.
-      if (game.heroEdgeShown(m)) {
-        ctx.strokeStyle = `rgba(255,215,94,${(0.55 + 0.4 * Math.sin(this.time / 160)).toFixed(2)})`;
-        ctx.lineWidth = Math.max(2, tile * 0.07);
-        ctx.stroke();
-      }
-      }
-      if (!m.alerted) {
-        // « z » : il dort. « ? » : il se promène sans avoir remarqué le héros.
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `${Math.round(tile * 0.55)}px "VT323", "Courier New", monospace`;
-        ctx.fillText(m.asleep ? "z" : m.dance !== undefined ? "♪" : "?", cx + tile * 0.3, cy - tile * 0.3);
-      }
-      if (m.hp < m.maxHp && !held) {
-        ctx.fillStyle = COLORS.hpBack;
-        ctx.fillRect(cx - tile * 0.35, cy - tile * 0.48, tile * 0.7, tile * 0.08);
-        ctx.fillStyle = COLORS.hpFill;
-        ctx.fillRect(cx - tile * 0.35, cy - tile * 0.48, tile * 0.7 * Math.max(0, m.hp / m.maxHp), tile * 0.08);
+      } finally {
+        this.whiteOut = false;
       }
     }
 
@@ -3061,7 +3188,12 @@ export class Renderer {
       this.heroStoneAt ??= now;
       this.time = this.heroStoneAt;
     } else this.heroStoneAt = undefined;
-    this.drawHero(game, hero, ox, oy, progress);
+    {
+      const r = this.recoil(game.hero.id);
+      this.whiteOut = this.flashing(game.hero.id);
+      this.drawHero(game, { x: hero.x + r.x, y: hero.y + r.y }, ox, oy, progress);
+      this.whiteOut = false;
+    }
     this.time = now;
     this.ctx.filter = "none";
     // Le héros qui brûle encore après être sorti des flammes.
@@ -3396,7 +3528,18 @@ export class Renderer {
     // Textes flottants.
     ctx.font = `${Math.round(Math.max(18, tile * 0.6))}px "VT323", "Courier New", monospace`;
     // Gouttes de sang : elles partent du coup, retombent (gravité) et s'effacent.
-    this.drops = this.drops.filter((d) => (d.age += dt) < d.life);
+    this.drops = this.drops.filter((d) => {
+      d.age += dt;
+      if (d.age < d.life) return true;
+      // Une goutte de sang retombe : elle laisse une éclaboussure (là où sa courbe touche le sol, un peu sous son départ).
+      if (d.splat) {
+        const t = d.life / 1000;
+        const lx = d.x + d.vx * t;
+        const ly = Math.min(d.y + d.vy * t + 9 * t * t, d.y + 0.9) + 0.15;
+        this.addSplat(lx, ly, d.splat, d.color);
+      }
+      return false;
+    });
     for (const d of this.drops) {
       const t = d.age / 1000;
       const px = ox + (d.x + d.vx * t) * tile;
@@ -3405,6 +3548,27 @@ export class Renderer {
       ctx.globalAlpha = Math.min(1, 2 * (1 - d.age / d.life));
       ctx.fillStyle = d.color;
       ctx.fillRect(Math.round(px), Math.round(py), size, size);
+    }
+    ctx.globalAlpha = 1;
+    // Éclats d'impact : une étoile à quatre branches, en pixels, qui s'ouvre et s'éteint en 140 ms.
+    this.bursts = this.bursts.filter((b) => (b.age += dt) < 140);
+    for (const b of this.bursts) {
+      const t = b.age / 140;
+      const px = Math.max(1, Math.round(tile / 16));
+      const reach = Math.round((2 + 4 * Math.min(1.6, b.power) * (0.4 + 0.6 * t)) * px);
+      const cx = Math.round(ox + b.x * tile);
+      const cy = Math.round(oy + b.y * tile);
+      ctx.globalAlpha = 1 - t * t;
+      ctx.fillStyle = b.color;
+      ctx.fillRect(cx - reach, cy - px / 2, reach * 2, px);
+      ctx.fillRect(cx - px / 2, cy - reach, px, reach * 2);
+      const d = Math.round(reach * 0.5);
+      ctx.fillRect(cx - d, cy - d, px, px);
+      ctx.fillRect(cx + d - px, cy - d, px, px);
+      ctx.fillRect(cx - d, cy + d - px, px, px);
+      ctx.fillRect(cx + d - px, cy + d - px, px, px);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(cx - px, cy - px, px * 2, px * 2);
     }
     ctx.globalAlpha = 1;
     // Ondes du bruit : cercles dorés qui s'élargissent depuis l'endroit du bruit.

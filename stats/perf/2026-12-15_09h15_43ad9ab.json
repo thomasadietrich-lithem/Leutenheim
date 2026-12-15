@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-15T09:15:02.960Z",
+ "commit": "43ad9ab",
+ "note": "Zoom fluide : agrandissement du canevas entre deux paliers, puis glisse jusqu'au palier net",
+ "logic": {
+  "tickMs": 3.05,
+  "lightMs": 0.96,
+  "visionMs": 0.28
+ },
+ "scenes": {
+  "immobile": {
+   "n": 98,
+   "avg": 25.2,
+   "p95": 33.4,
+   "max": 33.5,
+   "fps": 40,
+   "js": 16
+  },
+  "marche": {
+   "n": 206,
+   "avg": 24.3,
+   "p95": 33.4,
+   "max": 50,
+   "fps": 41,
+   "js": 10
+  },
+  "retour": {
+   "n": 193,
+   "avg": 25.9,
+   "p95": 33.4,
+   "max": 50.1,
+   "fps": 39,
+   "js": 9
+  },
+  "zoom": {
+   "n": 101,
+   "avg": 27.4,
+   "p95": 50,
+   "max": 50.1,
+   "fps": 37,
+   "js": 11
+  },
+  "combat": {
+   "n": 183,
+   "avg": 22.5,
+   "p95": 33.4,
+   "max": 166.7,
+   "fps": 44,
+   "js": 24
+  },
+  "donjon": {
+   "n": 266,
+   "avg": 18.7,
+   "p95": 33.3,
+   "max": 100,
+   "fps": 53,
+   "js": 22
+  }
+ },
+ "errors": []
+}

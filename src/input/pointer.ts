@@ -25,6 +25,13 @@ export interface InputHandlers {
 
 export function bindInput(canvas: HTMLCanvasElement, handlers: InputHandlers): void {
   const pointers = new Map<number, { x: number; y: number }>();
+  /** Position dans le canevas, en tenant compte de l'agrandissement du zoom fluide (transformation CSS). */
+  const local = (x: number, y: number) => {
+    const rect = canvas.getBoundingClientRect();
+    const kx = rect.width > 0 ? canvas.clientWidth / rect.width : 1;
+    const ky = rect.height > 0 ? canvas.clientHeight / rect.height : 1;
+    return { x: (x - rect.left) * kx, y: (y - rect.top) * ky };
+  };
   let downAt = { x: 0, y: 0 };
   let lastAt = { x: 0, y: 0 };
   let isGesture = false; // vrai dès qu'un deuxième doigt se pose ou que le doigt glisse
@@ -61,8 +68,8 @@ export function bindInput(canvas: HTMLCanvasElement, handlers: InputHandlers): v
       pressTimer = setTimeout(() => {
         pressTimer = undefined;
         if (pointers.size !== 1 || isGesture) return;
-        const rect = canvas.getBoundingClientRect();
-        if (handlers.onLongPress(downAt.x - rect.left, downAt.y - rect.top)) isGesture = true;
+        const at = local(downAt.x, downAt.y);
+        if (handlers.onLongPress(at.x, at.y)) isGesture = true;
       }, LONG_PRESS_MS);
     } else if (pointers.size === 2) {
       cancelPress();
@@ -109,8 +116,8 @@ export function bindInput(canvas: HTMLCanvasElement, handlers: InputHandlers): v
       pinchCenter = center();
     }
     if (!cancelled && !isGesture && pointers.size === 0) {
-      const rect = canvas.getBoundingClientRect();
-      handlers.onTap(e.clientX - rect.left, e.clientY - rect.top);
+      const at = local(e.clientX, e.clientY);
+      handlers.onTap(at.x, at.y);
     }
   };
   canvas.addEventListener("pointerup", (e) => release(e, false));

@@ -496,13 +496,14 @@ export class Renderer {
 
   /** Pour le contrôle « pixels nets » : densité de l'écran, finesse du canevas, taille d'une case, colonnes. */
   displayInfo(): { dpr: number; scale: number; tile: number; columns: number; resizes: number } {
-    const rect = this.canvas.getBoundingClientRect();
+    const rect = { width: this.canvas.clientWidth };
     return { dpr: window.devicePixelRatio || 1, scale: this.canvas.width / rect.width, tile: this.tile, columns: this.columns, resizes: this.resizes };
   }
 
   resize(): void {
     this.resizes++;
-    const rect = this.canvas.getBoundingClientRect();
+    // Taille sans l'agrandissement du zoom fluide (une transformation CSS change le rectangle mesuré).
+    const rect = { width: this.canvas.clientWidth, height: this.canvas.clientHeight };
     const dpr = screenScale();
     this.width = rect.width;
     this.height = rect.height;
@@ -529,13 +530,46 @@ export class Renderer {
    * zoom ne repeint plus rien, et rien ne peut gigoter. Le geste fait passer d'un palier à l'autre.
    */
   private snapTile(): number {
-    const s = this.dpr();
-    const full = this.width * s;
+    return (NATIVE * this.zoomStep(this.columns, "floor")) / this.dpr();
+  }
+
+  /**
+   * Le palier (16 × k pixels réels par case) pour un nombre de colonnes. « floor » : le palier juste en dessous, qu'on
+   * dessine pendant le geste puis qu'on agrandit en douceur ; « round » : le plus proche, où le zoom vient se poser.
+   */
+  private zoomStep(columns: number, mode: "floor" | "round"): number {
+    const full = this.width * this.dpr();
     const kMin = Math.max(1, Math.ceil(full / (NATIVE * MAX_COLUMNS) - 1e-6));
     const kMax = Math.max(kMin, Math.floor(full / (NATIVE * MIN_COLUMNS) + 1e-6));
-    const k = Math.min(kMax, Math.max(kMin, Math.round(full / this.columns / NATIVE)));
-    return (NATIVE * k) / s;
+    const want = full / columns / NATIVE;
+    const k = mode === "floor" ? Math.floor(want + 1e-6) : Math.round(want);
+    return Math.min(kMax, Math.max(kMin, k));
   }
+
+  /**
+   * ZOOM FLUIDE (Thomas, 2026-12-15 : « pas fan du zoom / dézoom, ça saute par crans ») : on dessine toujours au palier
+   * net juste en dessous, et l'écart jusqu'au zoom voulu est fait par le navigateur (agrandissement du canevas, sans
+   * rien redessiner). Le geste fini, le zoom glisse jusqu'au palier le plus proche ; là, plus d'agrandissement : les
+   * pixels redeviennent parfaitement nets.
+   */
+  private glideZoom(dt: number): void {
+    const settled = performance.now() - this.zoomAt > ZOOM_SETTLE_MS;
+    if (settled) {
+      const full = this.width * this.dpr();
+      const target = full / (NATIVE * this.zoomStep(this.columns, "round"));
+      const gap = target - this.columns;
+      this.columns = Math.abs(gap) < 0.02 ? target : this.columns + gap * Math.min(1, dt / 70);
+    }
+    const full = this.width * this.dpr();
+    const k = this.zoomStep(this.columns, "floor");
+    const scale = Math.max(1, full / this.columns / (NATIVE * k));
+    const css = scale > 1.0005 ? `scale(${scale.toFixed(4)})` : "";
+    if (css !== this.zoomCss) {
+      this.zoomCss = css;
+      this.canvas.style.transform = css;
+    }
+  }
+  private zoomCss = "";
 
   /** Arrondit une position au pixel réel de l'écran le plus proche. */
   private snap(v: number): number {
@@ -2720,6 +2754,7 @@ export class Renderer {
     // agrandie d'un coefficient quelconque, et chaque bloc de cases tombait à cheval sur les pixels (les blocs bougeaient
     // l'un contre l'autre). Pendant le geste, rien n'est redessiné : les blocs déjà faits sont posés mis à l'échelle,
     // calés sur les pixels ; une fois le geste fini, ils sont refaits peu à peu.
+    this.glideZoom(dt);
     this.tile = this.snapTile();
     if (!settled) {
       this.cellBudget = 24;

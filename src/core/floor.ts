@@ -238,6 +238,8 @@ export interface GluckSpot {
   x: number;
   y: number;
   gone: boolean;
+  /** Les petites épreuves déjà tentées à cette rencontre (gabarit du 2026-12-15). */
+  tried?: string[];
   /** Ce qu'il a dit en arrivant (retour d'un placement), affiché une fois. */
   intro?: string[];
   opened?: boolean;

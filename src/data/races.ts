@@ -22,6 +22,8 @@ export interface RaceDef {
   force: number;
   agilite: number;
   charisme: number;
+  /** Intelligence de départ (2026-12-15 : elle ne se choisit plus aux niveaux, elle vient de la race et des objets). */
+  intelligence: number;
   /** Bonus au d20 pour se cacher. */
   stealthBonus: number;
   /** Bonus (négatif) au d20 de l'action « Pousser ». */
@@ -61,6 +63,7 @@ const BASE = {
   force: 0,
   agilite: 0,
   charisme: 0,
+  intelligence: 0,
   stealthBonus: 0,
   pushBonus: 0,
   smallCover: false,
@@ -154,6 +157,7 @@ export const RACES = {
     sight: 13,
     force: -1,
     charisme: 5,
+    intelligence: 2,
     bowBonus: 2,
     blindShot: true,
     closeShot: true,

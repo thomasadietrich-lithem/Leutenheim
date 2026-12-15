@@ -167,7 +167,8 @@ export function playBot(level: Level, seed: number, maxTurns = 8000, opts: BotOp
     if (game.pendingStairs === "down" && game.takeStairs()) continue;
     // Points de caractéristique et voie.
     while (game.points > 0) {
-      const stat = level === "debutant" ? stats[Math.floor(rnd() * 5)] : level === "moyen" ? (game.alloc.vie <= game.alloc.force ? "vie" : "force") : game.alloc.force <= game.alloc.vie ? "force" : "vie";
+      // Deux choix seulement depuis le 2026-12-15 : Vie ou Attaque (Force pour le Guerrier).
+      const stat = level === "debutant" ? stats[Math.floor(rnd() * 2)] : level === "moyen" ? (game.alloc.vie <= game.alloc.force ? "vie" : "force") : game.alloc.force <= game.alloc.vie ? "force" : "vie";
       if (!game.allocate(stat)) break;
     }
     if (game.canChoosePath() && opts.voie !== "none") game.choosePath(opts.voie ?? (level === "maitrise" ? "red" : level === "moyen" ? "blue" : rnd() < 0.5 ? "red" : "blue"));

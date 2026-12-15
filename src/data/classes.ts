@@ -24,12 +24,18 @@ export interface ClassDef {
   /** Bonus au d20 pour pousser un ennemi. */
   pushBonus: number;
   breakBonus: number;
+  /**
+   * La caractéristique qu'un point « Attaque » fait monter (Thomas, 2026-12-15 : « un stat générique, comme attaque ; on
+   * alourdit le menu inutilement ») : Force pour le Guerrier, Agilité pour l'Assassin, Intelligence pour le Magicien.
+   */
+  mainStat: "force" | "agilite" | "intelligence";
 }
 
 export const CLASSES = {
   guerrier: {
     id: "guerrier",
     name: "Guerrier",
+    mainStat: "force",
     available: true,
     tagline: "Encaisse et frappe fort.",
     trait: "Bonne armure, et la force d'enfoncer les portes.",
@@ -51,6 +57,7 @@ export const CLASSES = {
   assassin: {
     id: "assassin",
     name: "Assassin",
+    mainStat: "agilite",
     available: false,
     tagline: "Frappe par surprise.",
     trait: "Gros dégâts sur un ennemi qui ne l'a pas remarqué ; crochète facilement.",
@@ -72,6 +79,7 @@ export const CLASSES = {
   magicien: {
     id: "magicien",
     name: "Magicien",
+    mainStat: "intelligence",
     available: false,
     tagline: "Sorts à distance, fragile.",
     trait: "Sorts en nombre limité, rechargés par le repos.",

@@ -447,6 +447,10 @@ export interface QuestTask {
   noisy?: boolean;
   /** Morillon : on lui a bien parlé (il ajoute de l'or). */
   charmed?: boolean;
+  /** Prise avec une épreuve réussie (gabarit du 2026-12-15) : une prime en or au rendu. */
+  favor?: boolean;
+  /** On a déjà négocié ou exigé au rendu. */
+  bargained?: boolean;
   /** Rencontres 2 à 4 : le monstre visé (le concurrent de Gluck), ou la salle à libérer (son numéro). */
   target?: number;
   /** Les zones que la quête montre sur la carte : elles brillent tant qu'elle dure (Thomas, 2026-11-17). */

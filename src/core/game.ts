@@ -8,6 +8,7 @@ import { MONSTERS, spawnsForDepth, MonsterDef } from "../data/monsters";
 import { TRAPS } from "../data/traps";
 import { RACES, RaceDef } from "../data/races";
 import { MOTIF_SIZE } from "../data/motifs";
+import { APPROACH_DC, APPROACH_LOSE, APPROACH_WIN, NPC_TRIALS, NpcTrial, QUEST_APPROACHES, questPrime, TURNIN_DEMAND, TURNIN_DEMAND_LOSE, TURNIN_NEGOTIATE, TURNIN_NEGOTIATE_LOSE, TURNIN_WIN } from "../data/epreuves";
 import { RULES } from "../data/rules";
 import { CRYPTE_ORDRES, SALLES_SPECIALES_PAR_SECTION, SalleSpeciale } from "../data/sallesSpeciales";
 import { GLUCK, GLUCK_OPENING, GluckChoice, STAT_NAMES } from "../data/gluck";
@@ -4521,7 +4522,7 @@ export class Game {
   }
 
   /** Ce que l'équipement porté ajoute (amulettes) : PV max, Force, Agilité, jet d'attaque. */
-  gear(field: "bonusHp" | "bonusForce" | "bonusAgility" | "bonusHit"): number {
+  gear(field: "bonusHp" | "bonusForce" | "bonusAgility" | "bonusHit" | "bonusIntelligence"): number {
     return Object.values(this.equipment).reduce((n, it) => n + ((it && (ITEMS[it.defId] as ItemDef)[field]) || 0), 0);
   }
   /** Les PV max déjà ajoutés par l'équipement (pour ne les compter qu'une fois). */
@@ -4807,6 +4808,19 @@ export class Game {
   /** Charisme : les points placés, plus ce que donne l'équipement (nœud papillon). */
   charisma(): number {
     return this.alloc.charisme + this.race.charisme + Object.values(this.equipment).reduce((n, it) => n + ((it && (ITEMS[it.defId] as ItemDef).charisma) || 0), 0);
+  }
+
+  /** Intelligence : la race, les objets (et les points placés avant le 2026-12-15, gardés). */
+  intelligence(): number {
+    return this.alloc.intelligence + this.race.intelligence + this.gear("bonusIntelligence");
+  }
+
+  /**
+   * Un point « Attaque » (Thomas, 2026-12-15) : il monte la caractéristique de la classe (Force pour le Guerrier).
+   * Les autres (Agilité, Intelligence, Charisme) ne se choisissent plus : race, objets, quêtes.
+   */
+  allocateAttack(): boolean {
+    return this.allocate(this.heroClass.mainStat);
   }
 
   allocate(stat: StatId): boolean {
@@ -8275,11 +8289,90 @@ export class Game {
   /** La scène du PNJ, et le choix du joueur : on passe la main à Gluck ou à Sœur Osseuse. */
   npcScene(id: NpcId): { lines: string[]; choices: GluckChoice[] } {
     if (this.questWith(id)) return this.questScene(id);
+    return this.withTrials(id, this.rawScene(id));
+  }
+
+  /**
+   * LE GABARIT D'ÉPREUVES (Thomas, 2026-12-15, `src/data/epreuves.ts`) : une quête offerte sans épreuve devient deux
+   * façons de la prendre, chacune aux dés ; les petites épreuves du PNJ s'ajoutent avant « Partir ».
+   */
+  private withTrials(id: NpcId, scene: { lines: string[]; choices: GluckChoice[] }): { lines: string[]; choices: GluckChoice[] } {
+    const g = this.npc(id);
+    const out: GluckChoice[] = [];
+    for (const c of scene.choices) {
+      const ways = QUEST_APPROACHES[`${id}:${c.id}`];
+      if (ways && !c.stat) {
+        for (const w of ways) out.push({ id: `${c.id}~${w.stat}`, label: w.label, stat: w.stat, dc: APPROACH_DC, off: c.off });
+        continue;
+      }
+      if (c.id === "leave" || c.id.startsWith("leave")) {
+        for (const t of NPC_TRIALS[id] ?? []) out.push({ id: t.id, label: t.label, stat: t.stat, dc: t.dc, off: g?.tried?.includes(t.id) ? "Déjà tenté" : undefined });
+      }
+      out.push(c);
+    }
+    // Pas de « Partir » (rare) : les épreuves à la fin.
+    if (!scene.choices.some((c) => c.id === "leave")) {
+      for (const t of NPC_TRIALS[id] ?? []) if (!out.some((c) => c.id === t.id)) out.push({ id: t.id, label: t.label, stat: t.stat, dc: t.dc, off: g?.tried?.includes(t.id) ? "Déjà tenté" : undefined });
+    }
+    return { lines: scene.lines, choices: out };
+  }
+
+  private rawScene(id: NpcId): { lines: string[]; choices: GluckChoice[] } {
     return id === "fossoyeur" || id === "bandelette" || id === "boletus" ? this.nightScene(id) : id === "gluck" ? this.gluckScene() : id === "soeur" ? this.soeurScene() : id === "grum" ? this.grumScene() : id === "fifrelin" ? this.fifrelinScene() : id === "morillon" ? this.morillonScene() : id === "vernis" ? this.vernisScene() : id === "maestro" ? this.maestroScene() : id === "plumeau" ? this.plumeauScene() : id === "clavicule" ? this.claviculeScene() : id === "osselet" ? this.osseletScene() : this.krikScene();
   }
 
   npcChoose(id: NpcId, choice: string): GluckResult {
     if (this.questWith(id)) return this.questChoose(id, choice);
+    // Une petite épreuve du gabarit.
+    const trial = (NPC_TRIALS[id] ?? []).find((t) => t.id === choice);
+    if (trial) return this.npcTrial(id, trial);
+    // Une quête prise par l'une de ses deux façons : le jet, puis la scène d'origine.
+    const tilde = choice.indexOf("~");
+    if (tilde > 0) {
+      const base = choice.slice(0, tilde);
+      const way = (QUEST_APPROACHES[`${id}:${base}`] ?? []).find((w) => w.stat === choice.slice(tilde + 1));
+      const offered = this.withTrials(id, this.rawScene(id)).choices.find((c) => c.id === choice);
+      if (!way || !offered || offered.off) return { lines: [], done: false };
+      const roll = this.dialogueRoll(way.stat, GLUCK.dc[APPROACH_DC]);
+      const before = this.quest;
+      const res = this.rawChoose(id, base);
+      if (this.quest && this.quest !== before) {
+        this.quest.favor = roll.success;
+        return { ...res, lines: [...res.lines, roll.success ? APPROACH_WIN : APPROACH_LOSE], roll };
+      }
+      return { ...res, roll };
+    }
+    const before = this.quest;
+    const res = this.rawChoose(id, choice);
+    // Une quête gagnée par une épreuve réussie (section 1) a droit à la prime elle aussi.
+    if (this.quest && this.quest !== before && res.roll?.success) this.quest.favor = true;
+    return res;
+  }
+
+  /** Une petite épreuve : le jet, puis le gain ou la peine (une fois par rencontre). */
+  private npcTrial(id: NpcId, t: NpcTrial): GluckResult {
+    const g = this.npc(id);
+    if (!g || !this.canTalk(id) || g.tried?.includes(t.id)) return { lines: [], done: false };
+    (g.tried ??= []).push(t.id);
+    const roll = this.dialogueRoll(t.stat, GLUCK.dc[t.dc]);
+    if (roll.success) {
+      const r = t.reward;
+      if (r.gold) g.gold = (g.gold ?? 0) + r.gold;
+      if (r.heal) this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + r.heal);
+      if (r.luck) this.grantLuck();
+      if (r.item) (g.items ??= []).push({ item: r.item, count: 1 });
+      if (r.loot) {
+        const l = this.floorLoot();
+        (g.items ??= []).push({ item: l.item, count: l.count });
+      }
+      return { lines: t.win, roll, done: false };
+    }
+    if (t.penalty?.hurt) this.hurtHero(t.penalty.hurt, t.label.toLowerCase());
+    if (t.penalty?.alarm) this.raiseAlarm(t.penalty.alarm, g);
+    return { lines: t.lose, roll, done: false };
+  }
+
+  private rawChoose(id: NpcId, choice: string): GluckResult {
     return id === "fossoyeur" || id === "bandelette" || id === "boletus" ? this.nightChoose(id, choice) : id === "gluck" ? this.gluckChoose(choice) : id === "soeur" ? this.soeurChoose(choice) : id === "grum" ? this.grumChoose(choice) : id === "fifrelin" ? this.fifrelinChoose(choice) : id === "morillon" ? this.morillonChoose(choice) : id === "vernis" ? this.vernisChoose(choice) : id === "maestro" ? this.maestroChoose(choice) : id === "plumeau" ? this.plumeauChoose(choice) : id === "clavicule" ? this.claviculeChoose(choice) : id === "osselet" ? this.osseletChoose(choice) : this.krikChoose(choice);
   }
 
@@ -8339,7 +8432,7 @@ export class Game {
 
   /** Un jet de dialogue : d20 + caractéristique contre une difficulté cachée. La Chance relance un 1 naturel. */
   private dialogueRoll(stat: StatId, dc: number): NonNullable<GluckResult["roll"]> {
-    const bonus = stat === "force" ? this.pushBonus() : stat === "agilite" ? this.disengageBonus() : stat === "charisme" ? this.charisma() : this.alloc[stat];
+    const bonus = stat === "force" ? this.pushBonus() : stat === "agilite" ? this.disengageBonus() : stat === "charisme" ? this.charisma() : this.intelligence();
     let d20 = this.rng.int(1, 20);
     if (d20 === 1 && this.useLuck()) d20 = this.rng.int(1, 20);
     const total = d20 + bonus;
@@ -9412,14 +9505,35 @@ export class Game {
   private questScene(id: NpcId): { lines: string[]; choices: GluckChoice[] } {
     const def = QUEST_TASKS[this.quest!.id];
     if (!this.questDone()) return { lines: [def.waiting], choices: [{ id: "leave", label: "Partir" }] };
-    return { lines: [this.questLine()!.text + "."], choices: [{ id: "turnin", label: "C'est fait !" }, { id: "leave", label: "Plus tard" }] };
+    // Au rendu, on peut aussi négocier ou exiger (gabarit du 2026-12-15), une fois.
+    const asked = this.quest!.bargained ? "Déjà tenté" : undefined;
+    return {
+      lines: [this.questLine()!.text + "."],
+      choices: [
+        { id: "turnin", label: "C'est fait !" },
+        { id: "negotiate", label: TURNIN_NEGOTIATE.label, stat: TURNIN_NEGOTIATE.stat, dc: TURNIN_NEGOTIATE.dc, off: asked },
+        { id: "demand", label: TURNIN_DEMAND.label, stat: TURNIN_DEMAND.stat, dc: TURNIN_DEMAND.dc, off: asked },
+        { id: "leave", label: "Plus tard" },
+      ],
+    };
   }
 
   private questChoose(id: NpcId, choice: string): GluckResult {
     const g = this.npc(id);
     if (!g || !this.canTalk(id)) return { lines: [], done: true };
-    if (choice !== "turnin" || !this.questDone()) return { lines: [], done: true };
+    if (!this.questDone()) return { lines: [], done: true };
+    // Négocier (Charisme) ou exiger (Force) : réussi, une prime de plus ; exiger raté fait perdre la prime.
+    let haggle: GluckResult | null = null;
+    if ((choice === "negotiate" || choice === "demand") && !this.quest!.bargained) {
+      const how = choice === "negotiate" ? TURNIN_NEGOTIATE : TURNIN_DEMAND;
+      this.quest!.bargained = true;
+      const roll = this.dialogueRoll(how.stat, GLUCK.dc[how.dc]);
+      if (roll.success) g.gold = (g.gold ?? 0) + questPrime(sectionOf(this.depth) + 1);
+      else if (choice === "demand") this.quest!.favor = false;
+      haggle = { lines: roll.success ? TURNIN_WIN : choice === "demand" ? TURNIN_DEMAND_LOSE : TURNIN_NEGOTIATE_LOSE, roll, done: false };
+    } else if (choice !== "turnin") return { lines: [], done: true };
     const q = this.quest!;
+    if (q.favor) g.gold = (g.gold ?? 0) + questPrime(sectionOf(this.depth) + 1);
     const def = QUEST_TASKS[q.id];
     if (def.kind === "fetch") this.inventory.take(def.item!, 1);
     if (def.kind === "collect") for (const i of def.items ?? []) this.inventory.take(i, 1);
@@ -9562,6 +9676,7 @@ export class Game {
     // Une quête menée à bien rapporte de l'expérience (Thomas, 2026-11-13 : les quêtes aident à monter de niveau).
     this.gainXp(RULES.questXp);
     this.npcLeaves(id, g, this.npcMax(id));
+    if (haggle) return { lines: [...haggle.lines, ...def.thanks], roll: haggle.roll, done: true };
     return { lines: def.thanks, done: true };
   }
 

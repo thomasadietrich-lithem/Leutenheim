@@ -55,6 +55,8 @@ export interface ItemDef {
   bonusHp?: number;
   bonusForce?: number;
   bonusAgility?: number;
+  /** +Intelligence tant que l'objet est porté. */
+  bonusIntelligence?: number;
   bonusHit?: number;
   /** Chapelet d'argent (Sœur Clavicule) : classe d'armure en plus contre les morts (squelettes, gisants, crânes). */
   undeadAc?: number;

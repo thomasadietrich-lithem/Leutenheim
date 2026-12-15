@@ -3939,7 +3939,7 @@ function renderCharacter(): void {
   ribbon.classList.toggle("idle", game.points + pathLeft === 0);
 
   // Caractéristiques sur deux colonnes (l'écran tient sans défiler).
-  const row = (name: string, value: string, stat?: StatId, wide = false) => {
+  const row = (name: string, value: string, stat?: StatId | "attaque", wide = false) => {
     const node = el("div", `r${wide ? " wide" : ""}`);
     node.append(el("span", "", name), el("b", "", value));
     if (stat && game.points > 0) {
@@ -3951,7 +3951,7 @@ function renderCharacter(): void {
       if (game.inCombat()) plus.style.filter = "grayscale(1) brightness(0.6)";
       plus.addEventListener("click", () => {
         sfx.play("click");
-        if (!game.allocate(stat) && game.inCombat()) {
+        if (!(stat === "attaque" ? game.allocateAttack() : game.allocate(stat)) && game.inCombat()) {
           logLines.push("Pas pendant un combat : éloignez-vous d'abord des ennemis.");
           renderLog();
         }
@@ -3963,15 +3963,20 @@ function renderCharacter(): void {
   };
   const c = game.heroClass;
   const grid = el("div", "char-grid");
+  // DEUX CHOIX À CHAQUE NIVEAU (Thomas, 2026-12-15) : Vie ou Attaque (la caractéristique de la classe : la Force pour le
+  // Guerrier). Agilité, Intelligence et Charisme viennent de la race et des objets ; ils servent aux épreuves.
+  const main = c.mainStat;
+  const attackValue = main === "force" ? game.strength() : main === "agilite" ? game.agility() : game.intelligence();
   grid.append(
     row("Vie", String(game.hero.maxHp), "vie"),
-    row("Force", signedBonus(game.pushBonus()), "force"),
-    row("Agilité", signedBonus(game.disengageBonus()), "agilite"),
-    row("Intellig.", signedBonus(game.alloc.intelligence), "intelligence"),
-    row("Charisme", signedBonus(game.charisma()), "charisme"),
+    row("Attaque", signedBonus(attackValue), "attaque"),
+    ...(main === "force" ? [] : [row("Force", signedBonus(game.pushBonus()))]),
+    ...(main === "agilite" ? [] : [row("Agilité", signedBonus(game.disengageBonus()))]),
+    ...(main === "intelligence" ? [] : [row("Intellig.", signedBonus(game.intelligence()))]),
+    row("Charisme", signedBonus(game.charisma())),
     row("Fouille", signedBonus(c.searchBonus)),
     row("Discrétion", signedBonus(game.stealthBonus())),
-    row("Attaque", signedBonus(game.hero.attackBonus)),
+    row("Toucher", signedBonus(game.hero.attackBonus)),
     row("Classe d'armure", String(game.hero.armorClass), undefined, true),
     row("Défense", game.absorption() > 0 ? `${Math.max(0, game.absorption() - 1)} à ${game.absorption() + 1} par coup` : "aucune"),
   );

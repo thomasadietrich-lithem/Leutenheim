@@ -23,9 +23,10 @@ export const MANUAL: ManualSection[] = [
   },
   {
     title: "Caractéristiques",
-    intro: "À chaque niveau, vous placez un point dans l'une d'elles, hors combat.",
+    intro: "À chaque niveau, un point, hors combat : Vie ou Attaque. Les autres caractéristiques viennent de votre race et de vos objets ; elles servent surtout aux épreuves des dialogues.",
     entries: [
       { title: "Vie", lines: ["+4 points de vie maximum par point."] },
+      { title: "Attaque", lines: ["Monte la caractéristique de votre classe : la Force pour le Guerrier."] },
       {
         title: "Force",
         lines: ["+1 dégât au corps à corps par point.", "Sert aussi à pousser, à enfoncer une porte et à déchirer une toile."],
@@ -38,7 +39,7 @@ export const MANUAL: ManualSection[] = [
           "Sert aussi à se dégager, à crocheter une serrure et à éviter un piège.",
         ],
       },
-      { title: "Intelligence", lines: ["Pour la magie, qui n'est pas encore dans le jeu."] },
+      { title: "Intelligence", lines: ["Sert dans les épreuves des dialogues (déchiffrer, comprendre, convaincre par la raison)."] },
       { title: "Charisme", lines: ["Sert dans les dialogues.", "Chaque point baisse les prix du Colporteur de 2 %, jusqu'à 30 %."] },
     ],
   },

@@ -1,0 +1,456 @@
+{
+ "date": "2026-12-15T10:23:06.951Z",
+ "commit": "118eb62",
+ "runs": 150,
+ "race": "humain",
+ "note": "Gabarit d'épreuves des PNJ (prime, négociation, petites épreuves) ; montée de niveau Vie ou Attaque",
+ "levels": {
+  "debutant": {
+   "floor": 2.6,
+   "deathFloor1": 17,
+   "reach": {
+    "2": 81,
+    "3": 51,
+    "4": 20,
+    "5": 6
+   },
+   "boss": 0,
+   "dead": 95,
+   "heroLevel": 1.5,
+   "turns": 225.6,
+   "gold": 3.5,
+   "kills": 8.1,
+   "questsStarted": 0.6,
+   "questsDone": 0,
+   "questsFailed": 0.4,
+   "causes": {
+    "un Kobold": 86,
+    "un Kobold frondeur": 22,
+    "une Araignée": 25,
+    "la Tisseuse": 8,
+    "le poison": 2
+   },
+   "blocked": 5,
+   "blockedRuns": [
+    {
+     "seed": 1212,
+     "end": "bloqué",
+     "floor": 2,
+     "turn": 90,
+     "hp": "10/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 2828,
+     "end": "bloqué",
+     "floor": 1,
+     "turn": 37,
+     "hp": "11/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 8484,
+     "end": "limite de tours",
+     "floor": 1,
+     "turn": 8000,
+     "hp": "5/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 9797,
+     "end": "bloqué",
+     "floor": 1,
+     "turn": 297,
+     "hp": "12/12",
+     "cause": "combat qui n'avance pas",
+     "detail": "Kobold (2 cases, 7 PV)"
+    },
+    {
+     "seed": 13130,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 125,
+     "hp": "3/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 13837,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 140,
+     "hp": "2/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 14847,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 98,
+     "hp": "12/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    }
+   ]
+  },
+  "moyen": {
+   "floor": 3.3,
+   "deathFloor1": 14,
+   "reach": {
+    "2": 85,
+    "3": 73,
+    "4": 47,
+    "5": 29
+   },
+   "boss": 0,
+   "dead": 97,
+   "heroLevel": 2.6,
+   "turns": 473,
+   "gold": 28.2,
+   "kills": 16.4,
+   "questsStarted": 0.7,
+   "questsDone": 0.4,
+   "questsFailed": 0.1,
+   "causes": {
+    "un Kobold frondeur": 11,
+    "un Kobold": 53,
+    "la Tisseuse": 33,
+    "une Araignée": 45,
+    "le poison": 3
+   },
+   "blocked": 3,
+   "blockedRuns": [
+    {
+     "seed": 909,
+     "end": "bloqué",
+     "floor": 4,
+     "turn": 403,
+     "hp": "9/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 2828,
+     "end": "bloqué",
+     "floor": 1,
+     "turn": 47,
+     "hp": "11/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 3434,
+     "end": "limite de tours",
+     "floor": 1,
+     "turn": 8000,
+     "hp": "9/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 5252,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 377,
+     "hp": "12/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 14847,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 185,
+     "hp": "8/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    }
+   ]
+  },
+  "maitrise": {
+   "floor": 4.1,
+   "deathFloor1": 8,
+   "reach": {
+    "2": 89,
+    "3": 82,
+    "4": 63,
+    "5": 52
+   },
+   "boss": 17,
+   "dead": 91,
+   "heroLevel": 4.4,
+   "turns": 1483,
+   "gold": 58.6,
+   "kills": 43.2,
+   "questsStarted": 1.1,
+   "questsDone": 0.7,
+   "questsFailed": 0.3,
+   "causes": {
+    "la Tisseuse": 40,
+    "le poison": 7,
+    "une Araignée": 35,
+    "un Kobold": 26,
+    "un Kobold envahi": 7,
+    "un Kobold frondeur": 10,
+    "un Sporelin": 9,
+    "un Kobold cueilleur": 1,
+    "un Myconide": 2
+   },
+   "blocked": 9,
+   "blockedRuns": [
+    {
+     "seed": 909,
+     "end": "bloqué",
+     "floor": 4,
+     "turn": 569,
+     "hp": "14/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 2828,
+     "end": "bloqué",
+     "floor": 1,
+     "turn": 106,
+     "hp": "9/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 3434,
+     "end": "limite de tours",
+     "floor": 1,
+     "turn": 8000,
+     "hp": "12/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 4646,
+     "end": "limite de tours",
+     "floor": 1,
+     "turn": 8000,
+     "hp": "12/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 8181,
+     "end": "limite de tours",
+     "floor": 1,
+     "turn": 8000,
+     "hp": "16/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 9898,
+     "end": "limite de tours",
+     "floor": 3,
+     "turn": 8000,
+     "hp": "12/12",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 10403,
+     "end": "limite de tours",
+     "floor": 2,
+     "turn": 8000,
+     "hp": "9/12",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 10908,
+     "end": "limite de tours",
+     "floor": 2,
+     "turn": 8000,
+     "hp": "13/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 11110,
+     "end": "limite de tours",
+     "floor": 2,
+     "turn": 8000,
+     "hp": "12/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 12019,
+     "end": "limite de tours",
+     "floor": 3,
+     "turn": 8000,
+     "hp": "2/16",
+     "cause": "escalier connu, mais il n'y va pas",
+     "detail": ""
+    },
+    {
+     "seed": 12221,
+     "end": "bloqué",
+     "floor": 6,
+     "turn": 1321,
+     "hp": "10/20",
+     "cause": "combat qui n'avance pas",
+     "detail": "Sporelin (2 cases, 8 PV)"
+    },
+    {
+     "seed": 13837,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 511,
+     "hp": "13/16",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    },
+    {
+     "seed": 14847,
+     "end": "bloqué",
+     "floor": 3,
+     "turn": 419,
+     "hp": "10/12",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": ""
+    }
+   ]
+  },
+  "expert": {
+   "floor": 8.4,
+   "deathFloor1": 3,
+   "reach": {
+    "2": 97,
+    "3": 97,
+    "4": 94,
+    "5": 93,
+    "6": 87,
+    "7": 71,
+    "8": 60,
+    "9": 39,
+    "10": 32,
+    "11": 25,
+    "12": 19,
+    "13": 13,
+    "14": 7,
+    "15": 3
+   },
+   "boss": 88,
+   "dead": 95,
+   "heroLevel": 8.6,
+   "turns": 2824.4,
+   "gold": 249.6,
+   "kills": 118.9,
+   "questsStarted": 1.1,
+   "questsDone": 0.9,
+   "questsFailed": 0.2,
+   "causes": {
+    "un Myconide": 33,
+    "le poison": 28,
+    "un Crâne lunaire": 19,
+    "un Sporelin": 9,
+    "l'encre du Carillon": 5,
+    "un Squelette": 7,
+    "un Kobold": 5,
+    "un Kobold envahi": 11,
+    "un Kobold cueilleur": 3,
+    "le crachat du Carillon": 4,
+    "la Tisseuse": 5,
+    "la Grande Prêtresse": 1,
+    "un Kobold frondeur": 2,
+    "l'onde du Carillon": 1,
+    "une Araignée": 5,
+    "un Squelette archer": 2,
+    "un le crâne du Colosse": 1,
+    "un Acolyte de la Lune pâle": 1
+   },
+   "blocked": 3,
+   "blockedRuns": [
+    {
+     "seed": 1313,
+     "end": "bloqué",
+     "floor": 11,
+     "turn": 5734,
+     "hp": "31/36",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": "",
+     "last": "attendre"
+    },
+    {
+     "seed": 4747,
+     "end": "bloqué",
+     "floor": 11,
+     "turn": 6716,
+     "hp": "25/32",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": "",
+     "last": "attendre"
+    },
+    {
+     "seed": 6262,
+     "end": "bloqué",
+     "floor": 11,
+     "turn": 6850,
+     "hp": "25/40",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": "",
+     "last": "attendre"
+    },
+    {
+     "seed": 12827,
+     "end": "bloqué",
+     "floor": 5,
+     "turn": 1732,
+     "hp": "18/20",
+     "cause": "combat de boss qui n'avance pas",
+     "detail": "la Tisseuse : 4/72 PV, à 11 cases, phase « advance »",
+     "last": "attendre"
+    },
+    {
+     "seed": 14544,
+     "end": "bloqué",
+     "floor": 11,
+     "turn": 4412,
+     "hp": "26/36",
+     "cause": "exploration arrêtée (il reste de l'inconnu)",
+     "detail": "",
+     "last": "attendre"
+    }
+   ],
+   "boss2": 25,
+   "boss3": 2,
+   "stuck": 3,
+   "armorClass": 17.6,
+   "searches": 43.7,
+   "chests": 7.5,
+   "doors": 6.3,
+   "bought": 3.4,
+   "sold": 6.6,
+   "potions": 6.8,
+   "pushes": 7.3,
+   "shots": 122,
+   "deathFloors": {
+    "1": 3,
+    "2": 0,
+    "3": 3,
+    "4": 1,
+    "5": 5,
+    "6": 16,
+    "7": 11,
+    "8": 21,
+    "9": 7,
+    "10": 7,
+    "11": 3,
+    "12": 6,
+    "13": 6,
+    "14": 4,
+    "15": 1
+   }
+  }
+ }
+}

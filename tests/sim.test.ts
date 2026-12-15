@@ -1,3 +1,4 @@
+import { NPC_TRIALS, QUEST_APPROACHES } from "../src/data/epreuves";
 import assert from "node:assert/strict";
 import { RULES } from "../src/data/rules";
 import { ITEMS } from "../src/data/items";
@@ -4629,12 +4630,25 @@ test("quêtes v3 : Gluck (cellier, piste, vol), Sœur Osseuse (cierges, grilles,
   }
   assert.ok(game.questDone());
   game = setup("grum")!;
-  game.npcChoose("grum", "hat");
+  // Gabarit d'épreuves (2026-12-15) : le chapeau se prend aux dés (Agilité ou Intelligence) ; prime si réussi.
+  const hatRoll = game.npcChoose("grum", "hat~agilite").roll;
+  assert.ok(hatRoll, "un jet pour prendre la quête");
   assert.equal(game.quest?.id, "grum_chapeau");
+  game.quest!.favor = true;
   game.inventory.add("casque_cuir", 1);
   priv(game).hatScarecrow();
   assert.ok(game.questDone());
   assert.ok(game.furnitureList().some((f) => f.kind === "scarecrowHat"));
+  // Au rendu : négocier (une fois), puis la prime tombe avec le reste.
+  besideNpc(game, "grum");
+  const grum = game.npc("grum")!;
+  const scene = game.npcScene("grum");
+  assert.ok(scene.choices.some((c) => c.id === "negotiate" && c.stat === "charisme"), "négocier");
+  assert.ok(scene.choices.some((c) => c.id === "demand" && c.stat === "force"), "exiger");
+  const deal = game.npcChoose("grum", "negotiate");
+  assert.ok(deal.roll && deal.done, "négocier rend la quête");
+  assert.equal(game.quest, null);
+  assert.ok(grum.gone);
 });
 
 test("quête 03, Krik : trois scènes, des jets, la fiole de fumée, l'investissement (Thomas, 2026-11-12)", () => {
@@ -7075,8 +7089,12 @@ test("Sœur Clavicule (section 3) : ses trois choix donnent leur tâche ou leur 
     game.hero.y = game.hero.fromY = spot.y;
     for (const m of game.monsters) m.alerted = false;
     const scene = game.npcScene("clavicule");
-    assert.ok(scene.choices.some((c) => c.id === "cierges"), "le choix des cierges");
-    const r = game.npcChoose("clavicule", "cierges");
+    // Gabarit d'épreuves (2026-12-15) : deux façons de prendre la quête, chacune aux dés.
+    assert.ok(scene.choices.some((c) => c.id === "cierges~intelligence" && c.stat === "intelligence"), "le choix des cierges, par l'Intelligence");
+    assert.ok(scene.choices.some((c) => c.id === "cierges~charisme"), "… ou par le Charisme");
+    const r = game.npcChoose("clavicule", "cierges~charisme");
+    assert.ok(r.roll, "un jet");
+    assert.equal(game.quest?.favor, r.roll!.success, "la prime suit le jet");
     assert.equal(game.quest?.id, "clavicule_cierges", r.lines.join(" "));
     assert.ok(game.questGlow().length > 0, "les salles des cierges brillent");
     return;
@@ -7920,4 +7938,20 @@ test("Portes (2026-12-14) : un coup dans l'encadrement l'arrache (éclats au sol
   assert.ok(game.brokenDoor(door.x, door.y));
   assert.equal(game.hero.y, door.y);
   assert.ok(game.hero.x > door.x - 1, "le héros a passé la porte");
+});
+
+test("Gabarit d'épreuves (2026-12-15) : deux façons de prendre chaque quête, petites épreuves, point « Attaque »", () => {
+  for (const [key, ways] of Object.entries(QUEST_APPROACHES)) {
+    assert.equal(ways.length, 2, key);
+    assert.notEqual(ways[0].stat, ways[1].stat, key);
+  }
+  assert.equal((NPC_TRIALS.morillon ?? []).length, 3);
+  assert.equal((NPC_TRIALS.fifrelin ?? []).length, 3);
+  // Un point « Attaque » monte la Force du Guerrier.
+  const h = new Game(5);
+  h.testRun = true;
+  h.points = 1;
+  const before = h.strength();
+  assert.ok(h.allocateAttack());
+  assert.equal(h.strength(), before + 1);
 });

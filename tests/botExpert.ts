@@ -203,7 +203,8 @@ function gearScore(game: Game, d: ItemDef): number {
     case "bag":
       return (d.bagCols ?? 6) * (d.bagRows ?? 4);
     case "amulet":
-      return (d.bonusHit ?? 0) * 4 + (d.bonusForce ?? 0) * 2.5 + (d.bonusHp ?? 0) * 0.6 + (d.bonusAgility ?? 0) * 1 + (d.charisma ?? 0) * 0.1;
+      // Chapelet d'argent (+2 CA contre les morts) : il ne vaut que dans l'ossuaire (étages 11 à 15).
+      return (d.bonusHit ?? 0) * 4 + (d.bonusForce ?? 0) * 2.5 + (d.bonusHp ?? 0) * 0.6 + (d.bonusAgility ?? 0) * 1 + (d.charisma ?? 0) * 0.1 + (d.id === "chapelet_argent" && game.depth > 10 ? 7 : 0);
     case "artifact":
       return ARTIFACT_RANK[d.id] ?? 1;
     default:

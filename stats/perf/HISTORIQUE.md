@@ -158,3 +158,4 @@ Image moyenne en ms (processeur ×4, 412 × 915, densité 3, salle d'essai) ; pl
 | 2026-12-14_23h18 | cf0316e | 23.1 | 20.2 | 21.7 | 26.4 | 19.3 | 17.4 | 2.48 | 0.83 | Gravures retirées sous pièges, escalier, eau et meubles |
 | 2026-12-15_09h15 | 43ad9ab | 25.2 | 24.3 | 25.9 | 27.4 | 22.5 | 18.7 | 3.05 | 0.96 | Zoom fluide : agrandissement du canevas entre deux paliers, puis glisse jusqu'au palier net |
 | 2026-12-15_10h31 | 118eb62 | 35.8 | 28.6 | 27 | 27.3 | 23.8 | 18.2 | 3.86 | 1.6 | Gabarit d'épreuves, Vie ou Attaque (relance, sans les bots en parallèle) |
+| 2026-12-15_13h38 | 19f847d | 37.2 | 31 | 32.9 | 28.2 | 26.9 | 19.8 | 3.83 | 1.52 | Sang : giclures à l'angle exact du coup, montrées avec le coup |

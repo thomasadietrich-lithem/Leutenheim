@@ -794,6 +794,7 @@ function reveal(e: GameEvent): void {
   if (e.type === "attack") {
     const r = e.result;
     const foe = e.attacker.kind === "monster";
+    renderer.releaseBlood(e);
     if (e.opportunity) renderer.addFloatingText(e.attacker.x, e.attacker.y, "Opportunité !", "#ffd75e");
     const dropped = r.rolls.length === 2 ? r.rolls[0] + r.rolls[1] - r.d20 : undefined;
     landDie(r.d20, r.critical ? "crit" : r.hit ? "hit" : "miss", foe, dropped);
@@ -2124,6 +2125,8 @@ function collectEvents(): void {
     // Renversé par l'onde (Thomas, 2026-11-17 : « je suis couché avant l'onde de choc ») : couché seulement une fois
     // l'onde montrée.
     if (e.type === "carillon" && e.what === "ring") renderer.proneHold = true;
+    // Le sang d'un coup ne coule qu'une fois le coup montré (Thomas, 2026-12-15).
+    if (e.type === "attack" && e.result.hit) renderer.holdBlood(e, game, e.target.x, e.target.y);
     // UN LANCER ARRIVE AVANT LA RÉPONSE DES MONSTRES (Thomas, 2026-11-24) : la fiole ou la torche vole d'abord, les
     // monstres ne bougent qu'une fois l'objet tombé ; et rien ne brûle autour de l'impact avant qu'il ne touche.
     const thrown = e.type === "potionThrown" || e.type === "torchThrown" || e.type === "shatter" || (e.type === "bomb" && e.what === "thrown") || e.type === "holy";

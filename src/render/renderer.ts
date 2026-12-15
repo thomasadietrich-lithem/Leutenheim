@@ -305,7 +305,7 @@ function wallFaces(kind: string): readonly (readonly [number, number])[] {
   return [[0, 1], [0, -1], [1, 0], [-1, 0]];
 }
 
-type StainShown = { color: StainColor; shape: 0 | 1 | 2; turn?: number; spray?: number; dir?: number; size?: number; pool?: boolean };
+type StainShown = { color: StainColor; shape: 0 | 1 | 2; turn?: number; spray?: number; dir?: number; ang?: number; size?: number; pool?: boolean };
 
 /** Les trois tons (sombre, moyen, clair) de chaque sang, dans la palette des icônes. */
 const SPRAY_TONES: Partial<Record<StainColor, [string, string, string]>> = {
@@ -323,10 +323,10 @@ const sprayMemo = new Map<string, string[]>();
  * sens du coup. Derrière elle : une traînée de gouttes qui entre par le côté du coup et s'évase. `size` (1 à 3) : plus
  * de gouttes, une flaque plus large.
  */
-function sprayRows(color: StainColor, seed: number, dir: number, size: number, pool: boolean): string[] | null {
+function sprayRows(color: StainColor, seed: number, dir: number, size: number, pool: boolean, ang?: number): string[] | null {
   const tones = SPRAY_TONES[color];
   if (!tones) return null;
-  const key = `${color}|${seed}|${dir}|${size}|${pool ? 1 : 0}`;
+  const key = `${color}|${seed}|${dir}|${size}|${pool ? 1 : 0}|${ang ?? ""}`;
   const hit = sprayMemo.get(key);
   if (hit) return hit;
   let s = (seed * 2654435761 + dir * 97 + size * 13) >>> 0 || 1;
@@ -335,7 +335,8 @@ function sprayRows(color: StainColor, seed: number, dir: number, size: number, p
     return s / 4294967296;
   };
   const g: string[][] = Array.from({ length: 16 }, () => Array<string>(16).fill("."));
-  const [ddx, ddy] = SPRAY_DIRS[dir % 8];
+  // Le sens exact (64es de tour) s'il est connu ; sinon les 8 sens des vieilles parties.
+  const [ddx, ddy] = ang !== undefined ? [Math.cos((ang / 64) * Math.PI * 2), Math.sin((ang / 64) * Math.PI * 2)] : SPRAY_DIRS[dir % 8];
   const len = Math.hypot(ddx, ddy) || 1;
   const ux = ddx / len;
   const uy = ddy / len;
@@ -1096,6 +1097,22 @@ export class Renderer {
   private held = new Map<string, number>();
 
   /** La fiole vole encore : son feu ou son gaz n'apparaît qu'à l'éclatement (Thomas, 2026-11-12). */
+  /** Les taches déjà montrées une fois (les autres attendent leur coup). */
+  private bloodKnown = new WeakMap<object, StainShown>();
+  /** Coups pas encore montrés : leurs cases gardent leur sang neuf caché (au plus 3 s, par sécurité). */
+  private bloodHolds = new Map<object, { cells: Set<number>; until: number }>();
+
+  /** Le sang neuf autour de cette case attend `releaseBlood(clef)` : le moment où le coup se voit. */
+  holdBlood(key: object, game: Game, x: number, y: number): void {
+    const cells = new Set<number>();
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (game.map.inBounds(x + dx, y + dy)) cells.add(game.map.index(x + dx, y + dy));
+    this.bloodHolds.set(key, { cells, until: performance.now() + 3000 });
+  }
+
+  releaseBlood(key: object): void {
+    this.bloodHolds.delete(key);
+  }
+
   holdEffects(cells: { x: number; y: number }[], ms: number, from?: { x: number; y: number }): void {
     // LE FEU PART DE L'IMPACT (Thomas, 2026-12-14, « je te l'ai demandé dix fois ») : chaque case attend en plus un
     // instant par case de distance au point d'impact ; les flammes (et le gaz) gagnent de proche en proche.
@@ -2830,12 +2847,27 @@ export class Renderer {
     // Taches de sang de l'étage, par case (dessinées sur la case, sous l'ombre).
     // Plusieurs taches par case (la suie d'un feu, puis du sang par-dessus : Thomas, 2026-11-24), dans l'ordre où elles sont tombées.
     const stains = new Map<number, StainShown[]>();
+    const bloodNow = performance.now();
+    for (const [key, h] of this.bloodHolds) if (h.until < bloodNow) this.bloodHolds.delete(key);
     for (const b of game.bloodStains()) {
       if (!this.showBlood && BLOOD_COLORS.has(b.color)) continue;
       const k = game.map.index(b.x, b.y);
+      // Une tache toute neuve attend que le coup qui l'a faite soit montré (Thomas, 2026-12-15 : « les giclures de sang
+      // du héros apparaissent trop tôt »).
+      // Une tache qui grandit (même couleur, même case) garde aussi sa taille d'avant jusqu'au coup.
+      const held = this.bloodHolds.size > 0 && [...this.bloodHolds.values()].some((h) => h.cells.has(k));
+      let shown: StainShown = b;
+      if (held) {
+        const before = this.bloodKnown.get(b);
+        if (!before) continue;
+        shown = before;
+      } else {
+        const prev = this.bloodKnown.get(b);
+        if (!prev || prev.size !== b.size || prev.spray !== b.spray || prev.shape !== b.shape || prev.turn !== b.turn || prev.color !== b.color) this.bloodKnown.set(b, { ...b });
+      }
       const list = stains.get(k);
-      if (list) list.push(b);
-      else stains.set(k, [b]);
+      if (list) list.push(shown);
+      else stains.set(k, [shown]);
     }
     const x0 = Math.floor(-ox / tile);
     const y0 = Math.floor(-oy / tile);
@@ -4006,7 +4038,7 @@ export class Renderer {
         any = true;
         const i = map.index(x, y);
         let st = 0;
-        for (const s of stains.get(i) ?? []) st = (st * 37 + s.shape * 11 + (s.turn ?? 0) * 13 + s.color.length * 17 + s.color.charCodeAt(1) + (s.spray ?? 0) * 3 + (s.size ?? 0) * 19 + 5) | 0;
+        for (const s of stains.get(i) ?? []) st = (st * 37 + s.shape * 11 + (s.turn ?? 0) * 13 + s.color.length * 17 + s.color.charCodeAt(1) + (s.spray ?? 0) * 3 + (s.size ?? 0) * 19 + (s.ang ?? 0) * 23 + 5) | 0;
         sig = (sig * 31 + map.changed[i] * 7 + 3 + st) | 0;
       }
     }
@@ -4045,7 +4077,7 @@ export class Renderer {
           if (!got.final) complete = false;
           c.drawImage(got.canvas, lx, ly, px, px);
           for (const stain of stains.get(map.index(x, y)) ?? []) {
-            const spray = stain.spray !== undefined ? sprayRows(stain.color, stain.spray, stain.dir ?? 0, stain.size ?? 1, !!stain.pool) : null;
+            const spray = stain.spray !== undefined ? sprayRows(stain.color, stain.spray, stain.dir ?? 0, stain.size ?? 1, !!stain.pool, stain.ang) : null;
             if (spray) {
               c.drawImage(this.sprite(spray, ICON_PALETTE), lx, ly, px, px);
               continue;

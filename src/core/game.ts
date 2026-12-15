@@ -6300,11 +6300,20 @@ export class Game {
     // La Tisseuse (2 × 2) saigne du côté où on la frappe : la case de son carré la plus proche du coup.
     const victim = sizeOf(target) > 1 ? { ...target, ...cellsOf(target).reduce((a, b) => (Math.hypot(b.x - from.x, b.y - from.y) < Math.hypot(a.x - from.x, a.y - from.y) ? b : a)) } : target;
     const hash = (victim.x * 73 + victim.y * 151 + this.turn * 17 + victim.id * 7) >>> 0;
-    const dx = Math.sign(victim.x - from.x);
-    const dy = Math.sign(victim.y - from.y);
-    // Sens du coup, de 0 (vers la droite) à 7, en tournant (bas = 2) ; sans sens, au hasard du calcul.
-    const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
-    const dirIndex = dx || dy ? DIRS.findIndex(([a, b]) => a === dx && b === dy) : hash % 8;
+    // SENS DU SANG (Thomas, 2026-12-15 : « optimise les orientations des giclures ») : l'angle exact du coup (une flèche
+    // tirée de loin, en biais, ne gicle plus à 45° près), un peu dévié à chaque coup pour que deux giclures ne soient
+    // jamais parallèles ; sans sens (piège, poison), au hasard du calcul.
+    const vx = victim.x - from.x;
+    const vy = victim.y - from.y;
+    const aimed = vx !== 0 || vy !== 0;
+    const jitter = ((((hash >> 5) % 9) - 4) / 4) * 0.3;
+    const angle = aimed ? Math.atan2(vy, vx) + jitter : ((hash % 64) / 64) * Math.PI * 2;
+    const ang = ((Math.round((angle / (Math.PI * 2)) * 64) % 64) + 64) % 64;
+    // La case derrière la victime : celle que vise vraiment l'angle (sans la déviation).
+    const straight = aimed ? Math.atan2(vy, vx) : angle;
+    const dx = aimed ? Math.round(Math.cos(straight) * 1.2) : 0;
+    const dy = aimed ? Math.round(Math.sin(straight) * 1.2) : 0;
+    const dirIndex = Math.round(ang / 8) % 8;
     const force = damage >= 8 ? 3 : damage >= 4 ? 2 : 1;
     const put = (x: number, y: number, k: number, pool = false) => {
       const wall = this.map.get(x, y) === Tile.Wall;
@@ -6313,14 +6322,17 @@ export class Game {
       const stains = this.current.blood;
       // Déjà tachée de ce sang : la tache reste (Thomas, 2026-12-14 : « le sang clignote »), elle peut seulement grossir.
       const same = stains.find((b) => b.x === x && b.y === y && b.color === color);
-      if (same) {
+      // Frappé d'un autre côté (plus d'un quart de tour d'écart) : une seconde giclure, dans le nouveau sens.
+      const across = (a: number, b: number) => Math.min((a - b + 64) % 64, (b - a + 64) % 64) > 16;
+      const twice = same && same.spray !== undefined && !wall && stains.filter((b) => b.x === x && b.y === y && b.color === color).length < 2 && across(same.ang ?? (same.dir ?? 0) * 8, ang);
+      if (same && !twice) {
         if (same.spray !== undefined) same.size = Math.min(3, Math.max(same.size ?? 1, force) + 1);
         else if (same.shape === 0) same.shape = 1;
         return;
       }
       if (wall) stains.push({ x, y, color, shape: 2, turn: (h >> 1) % 8 });
       // Une giclure en gouttes fines, dans le sens du coup.
-      else stains.push({ x, y, color, shape: 0, spray: h & 0xffff, dir: dirIndex, size: force, pool });
+      else stains.push({ x, y, color, shape: 0, spray: h & 0xffff, dir: dirIndex, ang, size: force, pool: pool && !twice });
       this.trimStains();
     };
     put(victim.x, victim.y, 0, true);

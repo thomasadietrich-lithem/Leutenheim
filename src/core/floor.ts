@@ -334,6 +334,8 @@ export interface BloodStain {
    */
   spray?: number;
   dir?: number;
+  /** Sens exact de la giclure, en 64es de tour (0 = vers la droite, 16 = vers le bas) ; remplace `dir` (2026-12-15). */
+  ang?: number;
   size?: number;
   pool?: boolean;
 }

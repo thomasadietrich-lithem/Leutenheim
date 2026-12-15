@@ -1,0 +1,61 @@
+{
+ "date": "2026-12-15T13:38:33.036Z",
+ "commit": "19f847d",
+ "note": "Sang : giclures à l'angle exact du coup, montrées avec le coup",
+ "logic": {
+  "tickMs": 3.83,
+  "lightMs": 1.52,
+  "visionMs": 0.42
+ },
+ "scenes": {
+  "immobile": {
+   "n": 65,
+   "avg": 37.2,
+   "p95": 50.1,
+   "max": 66.7,
+   "fps": 27,
+   "js": 15
+  },
+  "marche": {
+   "n": 161,
+   "avg": 31,
+   "p95": 50,
+   "max": 50.1,
+   "fps": 32,
+   "js": 15
+  },
+  "retour": {
+   "n": 152,
+   "avg": 32.9,
+   "p95": 50,
+   "max": 116.6,
+   "fps": 30,
+   "js": 12
+  },
+  "zoom": {
+   "n": 104,
+   "avg": 28.2,
+   "p95": 50,
+   "max": 66.8,
+   "fps": 35,
+   "js": 21
+  },
+  "combat": {
+   "n": 153,
+   "avg": 26.9,
+   "p95": 50,
+   "max": 133.4,
+   "fps": 37,
+   "js": 26
+  },
+  "donjon": {
+   "n": 253,
+   "avg": 19.8,
+   "p95": 33.4,
+   "max": 116.5,
+   "fps": 51,
+   "js": 20
+  }
+ },
+ "errors": []
+}

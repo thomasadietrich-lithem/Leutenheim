@@ -104,8 +104,7 @@ try {
         Effacer
         exit 0
     }
-    $rep = Read-Host 'Tout mettre en ligne maintenant ? Tape O puis Entree (toute autre reponse annule)'
-    if ($rep.Trim().ToUpper() -ne 'O') {
+    if (-not (Confirmer)) {
         Ecrire 'Annule : rien n''a ete envoye.' 'Yellow'
         Noter 'annule apres l''apercu'
         Effacer

@@ -106,7 +106,7 @@ jour et le même tableau de bord. Choix de Thomas : **GitHub met AWS à jour à 
 - `.github/workflows/aws.yml` appelle le workflow commun `thomasadietrich-lithem/dark-moon/.github/workflows/aws-jeu.yml@main`,
   qui lance `aws/plateforme/deployer-jeu.sh` de dark-moon avec `aws/jeu.json` (description de ce jeu). Rôle
   `lth-github-caveroller` (mêmes droits que `lth-deploiement-stats`, pris seulement par la branche main de ce dépôt,
-  sans clé). Variable du dépôt : `AWS_COMPTE`.
+  sans clé).
 - Socle (rôles, budget du compte avant crédits, anomalies) et tableau de bord commun (une adresse, un mot de passe,
   onglets Moon Crown et Cave Roller) : voir `aws/plateforme/LISEZ-MOI.md` dans dark-moon.
 - Le modèle accepte maintenant que le tableau commun (toute distribution CloudFront de ce compte) lise le seau du

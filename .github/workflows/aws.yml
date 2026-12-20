@@ -17,4 +17,3 @@ jobs:
     uses: thomasadietrich-lithem/dark-moon/.github/workflows/aws-jeu.yml@main
     with:
       jeu: caveroller
-      compte: ${{ vars.AWS_COMPTE }}

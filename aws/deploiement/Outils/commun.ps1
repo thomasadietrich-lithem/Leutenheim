@@ -103,6 +103,8 @@ function OuvrirSession {
     if ([string]$id.Account -ne $CompteAttendu) { Arreter ('Mauvais compte AWS : ' + $id.Account + ' au lieu du compte LTH ' + $CompteAttendu + '. Rien n''a ete fait.') }
     if (-not ([string]$id.Arn).EndsWith($UserAttendu)) { Arreter ('Le profil "' + $Profil + '" n''est pas lth-deployer : ' + $id.Arn) }
     Ecrire ('[ok] Compte LTH ' + $id.Account + ', connecte en tant que lth-deployer') 'Green'
+    # Lance par le lanceur LTH Studio (TOUT_DEPLOYER_LTH) : le code du telephone a deja ete donne une fois
+    # pour tous les jeux ; la session (1 heure) arrive en memoire, jamais sur le disque.
     $serie = ''
     $r = AppelAws @('iam', 'list-mfa-devices', '--user-name', 'lth-deployer')
     if ($r.Code -eq 0 -and $r.Texte.Trim()) {
@@ -110,21 +112,27 @@ function OuvrirSession {
         if ($appareils.Count -ge 1 -and $appareils[0]) { $serie = [string]$appareils[0].SerialNumber }
     }
     if (-not $serie) { Arreter 'Aucun appareil de double verification pour lth-deployer. Relance Outils\INSTALLER_COMPTE.bat. Rien n''a ete envoye.' }
-    $nomApp = $serie.Split('/')[-1]
-    Ecrire ('[..] Ouvre l''application d''authentification du telephone, ligne ' + $nomApp + '.') 'White'
-    Ecrire '     (Si le code est refuse : heure du telephone en reglage automatique.)' 'DarkGray'
-    $essai = 0
-    while ($true) {
-        $essai++
-        $code = LireCode 'Code a 6 chiffres'
-        $r = AppelAws @('sts', 'get-session-token', '--serial-number', $serie, '--token-code', $code, '--duration-seconds', '3600')
-        if ($r.Code -eq 0) { break }
-        $msg = ErreurCourte $r.Erreur
-        if ($essai -ge 3) { Arreter ('Code refuse 3 fois (' + $msg + '). Verifie l''heure du telephone et la ligne ' + $nomApp + ' de l''application. Rien n''a ete envoye.') }
-        Ecrire ('[!] Code refuse (' + $msg + ').') 'DarkYellow'
-        Ecrire '    Attends que le code CHANGE sur le telephone, puis tape le nouveau des qu''il apparait.' 'DarkYellow'
+    if ($env:LTH_SESSION_JSON) {
+        $Jetons['session'] = $env:LTH_SESSION_JSON | ConvertFrom-Json
+        $nomApp = 'lanceur LTH Studio'
+        Ecrire '[ok] Code du telephone deja donne au lanceur LTH Studio' 'Green'
+    } else {
+        $nomApp = $serie.Split('/')[-1]
+        Ecrire ('[..] Ouvre l''application d''authentification du telephone, ligne ' + $nomApp + '.') 'White'
+        Ecrire '     (Si le code est refuse : heure du telephone en reglage automatique.)' 'DarkGray'
+        $essai = 0
+        while ($true) {
+            $essai++
+            $code = LireCode 'Code a 6 chiffres'
+            $r = AppelAws @('sts', 'get-session-token', '--serial-number', $serie, '--token-code', $code, '--duration-seconds', '3600')
+            if ($r.Code -eq 0) { break }
+            $msg = ErreurCourte $r.Erreur
+            if ($essai -ge 3) { Arreter ('Code refuse 3 fois (' + $msg + '). Verifie l''heure du telephone et la ligne ' + $nomApp + ' de l''application. Rien n''a ete envoye.') }
+            Ecrire ('[!] Code refuse (' + $msg + ').') 'DarkYellow'
+            Ecrire '    Attends que le code CHANGE sur le telephone, puis tape le nouveau des qu''il apparait.' 'DarkYellow'
+        }
+        $Jetons['session'] = ($r.Texte | ConvertFrom-Json).Credentials
     }
-    $Jetons['session'] = ($r.Texte | ConvertFrom-Json).Credentials
     $arn = 'arn:aws:iam::' + $id.Account + ':role/lth-deploiement-stats'
     $nomSession = 'tout-' + (Get-Date -Format 'yyyyMMddHHmmss')
     $r = AppelAws @('sts', 'assume-role', '--role-arn', $arn, '--role-session-name', $nomSession, '--duration-seconds', '3600') 'session'
@@ -148,3 +156,13 @@ function SortiePile([string]$cle) {
     return $v
 }
 function Empreinte([string]$fichier, [string]$algo = 'SHA256') { return (Get-FileHash -Algorithm $algo -LiteralPath $fichier).Hash.ToLower() }
+
+# Le "O" : demande ici, sauf avec le lanceur LTH Studio, qui le demande UNE fois pour tous les jeux.
+#  LTH_MODE = apercu : on montre ce qui partirait, puis on s'arrete (code 10 = il y a quelque chose a envoyer).
+#  LTH_MODE = envoi  : le "O" a deja ete donne au lanceur.
+function Confirmer {
+    if ($env:LTH_MODE -eq 'apercu') { Noter 'apercu pour le lanceur LTH Studio'; Effacer; exit 10 }
+    if ($env:LTH_MODE -eq 'envoi') { return $true }
+    $rep = Read-Host 'Tout mettre en ligne maintenant ? Tape O puis Entree (toute autre reponse annule)'
+    return ($rep.Trim().ToUpper() -eq 'O')
+}

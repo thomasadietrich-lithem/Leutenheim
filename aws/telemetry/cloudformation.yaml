@@ -645,6 +645,27 @@ Resources:
       InvokedViaFunctionUrl: true
       SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${DashboardDistribution}"
 
+  # Etiquettes saisies depuis le tableau de bord commun LTH (pile lth-pilotage).
+  TagsUrlPermissionPortail:
+    Type: AWS::Lambda::Permission
+    Condition: HasPassword
+    Properties:
+      FunctionName: !Ref TagsFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: cloudfront.amazonaws.com
+      FunctionUrlAuthType: AWS_IAM
+      SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/*"
+
+  TagsInvokePermissionPortail:
+    Type: AWS::Lambda::Permission
+    Condition: HasPassword
+    Properties:
+      FunctionName: !Ref TagsFunction
+      Action: lambda:InvokeFunction
+      Principal: cloudfront.amazonaws.com
+      InvokedViaFunctionUrl: true
+      SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/*"
+
   DashboardDistribution:
     Type: AWS::CloudFront::Distribution
     Condition: HasPassword
@@ -703,6 +724,15 @@ Resources:
             Condition:
               StringEquals:
                 "AWS:SourceArn": !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${DashboardDistribution}"
+          # Tableau de bord commun LTH (pile lth-pilotage) : toute distribution de CE compte, derriere son mot de passe.
+          - Sid: LectureParLeTableauCommun
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${DashboardBucket.Arn}/*"
+            Condition:
+              ArnLike:
+                "AWS:SourceArn": !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/*"
 
   # ---------- Lecture : Athena ----------
   StatsDatabase:

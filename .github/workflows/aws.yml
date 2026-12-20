@@ -1,0 +1,20 @@
+# Cave Roller : apres chaque fusion sur main qui touche AWS, GitHub met a jour les statistiques du jeu, exactement
+# comme pour Moon Crown : le meme processus, ecrit une seule fois dans le depot dark-moon (plateforme commune LTH).
+# Peut aussi se lancer a la main (onglet Actions).
+name: Mettre AWS a jour
+on:
+  push:
+    branches: [main]
+    paths:
+      - "aws/**"
+      - ".github/workflows/aws.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  jeu:
+    uses: thomasadietrich-lithem/dark-moon/.github/workflows/aws-jeu.yml@main
+    with:
+      jeu: caveroller
+      compte: ${{ vars.AWS_COMPTE }}

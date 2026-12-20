@@ -1,0 +1,12 @@
+{
+  "jeu": "caveroller",
+  "nom": "Cave Roller",
+  "pile": "caveroller-stats",
+  "modele": "aws/telemetry/cloudformation.yaml",
+  "page": "aws/telemetry/dashboard",
+  "fichiers": ["index.html", "logo_studio.png", "logo_titre.png"],
+  "reception": "caveroller-stats",
+  "bilan": "caveroller-stats-bilan",
+  "sortieAdresse": "StatsUrl",
+  "verification": "lambda-url"
+}
